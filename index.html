@@ -6,11 +6,11 @@
 <title>너도 작곡가</title>
 <meta name="description" content="가사만 쓰면 멜로디와 반주가 붙는 작사·작곡 앱">
 <meta name="theme-color" content="#bfe8ff">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg">
 <style>
+@font-face{font-family:Jua;src:url(fonts/Jua.ttf);font-display:swap}
 :root{--bg:#fff4e6;--card:#fff;--line:#eadcf5;--ink:#4a3560;--dim:#9b88ae;--yel:#ffd23f;--pink:#ff7fa3;--mint:#4fd6ae;--sky:#7cc8ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;color:var(--ink);font-family:Jua,"Arial Rounded MT Bold","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;font-size:16px}
@@ -32,7 +32,6 @@ button.yel{background:var(--yel)}button.pink{background:var(--pink)}button.mint{
 .card{background:var(--card);border:2px solid var(--ink);border-radius:20px;padding:12px 14px;margin:0 0 12px;box-shadow:0 5px 0 var(--line)}
 .song{display:flex;align-items:center;gap:10px}.song b{display:block;font-size:19px}.song small{color:var(--dim)}
 .song .ico{flex:0 0 44px;height:44px;border-radius:14px;border:2px solid var(--ink);display:grid;place-items:center;font-size:22px;background:var(--yel)}
-.song:nth-child(3n+2) .ico{background:var(--pink)}.song:nth-child(3n) .ico{background:var(--mint)}
 .song .go{flex:1;text-align:left;background:none;padding:2px 0;border:0;border-radius:6px;box-shadow:none;margin:0}
 .song .go:active{transform:none;box-shadow:none;opacity:.6}
 .song .fit{padding:8px 10px;border-radius:14px}
@@ -121,7 +120,7 @@ const QUAL={maj:['','m','m','','','m','dim'],min:['m','dim','','m','m','','']};
 const PROG={maj:{v:[[1,5,6,4],[1,6,4,5],[1,4,5,1],[6,4,1,5]],c:[[4,5,3,6],[1,5,6,4],[4,1,5,6],[6,4,1,5]]},
             min:{v:[[1,6,3,7],[1,4,7,3],[1,7,6,7]],c:[[6,7,1,1],[1,6,3,7],[4,7,3,6]]}};
 const STYLES={ballad:{n:'발라드',bpm:80},dance:{n:'댄스',bpm:122},kids:{n:'동요',bpm:108},rock:{n:'록',bpm:130},trot:{n:'트로트',bpm:114}};
-const INSTS={piano:'피아노',flute:'피리',synth:'신스',box:'오르골'};
+const INSTS={piano:'피아노',flute:'피리',synth:'신스',box:'오르골',real:'진짜 피아노'};
 const mod7=d=>((d%7)+7)%7;
 function midiOf(song,r){const d=r-TONIC,sc=SCALE[song.mode];return 60+song.key-(song.key>5?12:0)+sc[mod7(d)]+12*Math.floor(d/7)}
 function chordName(song,c){const sc=SCALE[song.mode];return KEYS[(song.key+sc[c-1])%12]+QUAL[song.mode][c-1]}
@@ -144,7 +143,7 @@ function tidy(sec){const a=sorted(sec),end=sec.bars*8;
 // ================= 작곡 =================
 function compose(song,si,seed){
   const sec=song.sections[si],lay=layout(sec);if(!lay.count)return false;
-  const rng=mulberry(seed),chorus=/후렴/.test(sec.name),sync=song.style==='dance'||song.style==='rock';
+  const rng=mulberry(seed),wild=(song.wild??30)/100,chorus=/후렴/.test(sec.name),sync=song.style==='dance'||song.style==='rock';
   sec.bars=Math.ceil(lay.total/8);
   const pool=PROG[song.mode][chorus?'c':'v'],pg=pool[Math.floor(rng()*pool.length)];
   sec.chords=Array.from({length:sec.bars},(_,b)=>pg[b%4]);
@@ -155,7 +154,7 @@ function compose(song,si,seed){
   const notes=[];
   lay.lines.forEach((ln,li)=>{
     const n=ln.n,S=ln.steps,lr=mulberry(seed*7+(li%2?li*131:17)+n*977);   // 1·3번째 줄은 같은 씨앗 → 닮은 가락
-    const lim=S-3,pos=[];for(let s=0;s<lim;s++)pos.push({s,w:(s%8===0?5:s%4===0?4:s%2===0?3:(sync?1.9:1.2))+lr()*1.5});
+    const lim=S-3,pos=[];for(let s=0;s<lim;s++)pos.push({s,w:(s%8===0?5:s%4===0?4:s%2===0?3:(sync?1.9:1.2)+wild*1.2)+lr()*1.5});
     const on=pos.sort((a,b)=>b.w-a.w).slice(0,n).map(p=>p.s).sort((a,b)=>a-b);
     const shape=li===L-1?'fall':li===peak?'rise':['arch','arch','valley','fall','rise'][Math.floor(lr()*5)],c=center+(li===peak?1:0);
     const p=[];let cur=near(c+Math.round(lr()*2-1),x=>isChordTone(x,chordAt(ln.start+on[0]))),leap=0,same=0;
@@ -163,7 +162,7 @@ function compose(song,si,seed){
       if(j){const x=n>1?j/(n-1):0,tgt=c+{arch:2.5*Math.sin(Math.PI*x)-.5,valley:1-2*Math.sin(Math.PI*x),rise:3.5*x-1.5,fall:2-3.5*x}[shape];
         const dir=Math.sign(tgt-cur)||(lr()<.5?-1:1),q=lr();let mv;
         if(leap){mv=-Math.sign(leap);leap=0}                       // 뛴 다음에는 반대로 한 칸 돌아온다
-        else if(q<.14){mv=dir*(2+Math.floor(lr()*2));leap=mv}else if(q<.72)mv=dir;else if(q<.86)mv=0;else mv=-dir;
+        else if(q<.05+wild*.3){mv=dir*(2+Math.floor(lr()*2));leap=mv}else if(q<.72)mv=dir;else if(q<.86)mv=0;else mv=-dir;
         if(mv===0&&++same>=2){mv=dir;same=0}else if(mv)same=0;
         cur=clamp(cur+mv,lo,hi);
         if(on[j]%4===0&&lr()<.7){const ch=chordAt(ln.start+on[j]);for(const x of[cur,cur+dir,cur-dir])if(x>=lo&&x<=hi&&isChordTone(x,ch)){cur=x;break}}}
@@ -183,6 +182,11 @@ function master(ctx){let m=masters.get(ctx);if(!m)masters.set(ctx,m=mkMaster(ctx
 function mkMaster(ctx){const g=ctx.createGain(),c=ctx.createDynamicsCompressor();g.gain.value=.9;g.connect(c);c.connect(ctx.destination);return g}
 function noiseBuf(ctx){let b=nbufs.get(ctx);if(!b){b=ctx.createBuffer(1,ctx.sampleRate*.5,ctx.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;nbufs.set(ctx,b)}return b}
 const hz=m=>440*2**((m-69)/12);
+const SMP={buf:{},raw:null},NN=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+async function loadReal(s){const ctx=audio();if(!ctx)return;
+  if(!SMP.raw){const t=await(await fetch('sounds/piano.js')).text(),raw={};for(const m of t.matchAll(/"([A-G]b?\d)":\s*"data:audio\/mp3;base64,([^"]+)"/g))raw[m[1]]=m[2];SMP.raw=raw}
+  const need=[];for(let r=0;r<ROWS;r++){const m=midiOf(s,r);if(!SMP.buf[m])need.push(m)}
+  await Promise.all(need.map(async m=>{const b64=SMP.raw[NN[m%12]+(Math.floor(m/12)-1)];if(!b64)return;const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);SMP.buf[m]=await ctx.decodeAudioData(u.buffer)}))}
 function osc(ctx,out,type,f,t,d,vol,a,sus,lp){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;
   g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+a);g.gain.exponentialRampToValueAtTime(Math.max(vol*sus,.0001),t+Math.max(d,a+.02));
   g.gain.exponentialRampToValueAtTime(.0001,t+d+.09);
@@ -192,7 +196,8 @@ function noise(ctx,out,t,d,vol,type,fr){const s=ctx.createBufferSource(),f=ctx.c
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(out);s.start(t);s.stop(t+d+.02)}
 function voice(ctx,out,e,t,inst){const f=hz(e.m||60),d=e.d;
   switch(e.k){
-    case'mel':if(inst==='flute'){const o=osc(ctx,out,'sine',f,t,d,.3,.04,.8),l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=5.5;lg.gain.value=f*.006;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+d+.12);osc(ctx,out,'triangle',f*2,t,d,.03,.04,.6)}
+    case'mel':if(inst==='real'&&SMP.buf[e.m]){const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=SMP.buf[e.m];g.gain.setValueAtTime(.85,t);g.gain.setValueAtTime(.85,t+d);g.gain.exponentialRampToValueAtTime(.001,t+d+.35);s.connect(g);g.connect(out);s.start(t);s.stop(t+d+.4)}
+      else if(inst==='flute'){const o=osc(ctx,out,'sine',f,t,d,.3,.04,.8),l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=5.5;lg.gain.value=f*.006;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+d+.12);osc(ctx,out,'triangle',f*2,t,d,.03,.04,.6)}
       else if(inst==='synth'){osc(ctx,out,'sawtooth',f,t,d,.16,.01,.6,2200);osc(ctx,out,'square',f*1.005,t,d,.05,.01,.6,1800)}
       else if(inst==='box'){osc(ctx,out,'sine',f*2,t,Math.max(d,.5),.26,.003,.02);osc(ctx,out,'sine',f*4,t,.25,.06,.003,.02)}
       else{osc(ctx,out,'triangle',f,t,d,.3,.006,.28);osc(ctx,out,'sine',f*2,t,d,.08,.006,.1)}break;
@@ -221,7 +226,8 @@ function build(song,only){const sd=30/song.bpm,ev=[],marks=[],secs=[];let off=0;
   ev.sort((a,b)=>a.t-b.t);return{ev,marks,secs,sd,dur:off*sd}}
 // 재생
 const P={on:false};
-function play(only){stop();const ctx=audio();if(!ctx){toast('이 브라우저는 소리를 못 내');return}
+async function play(only){stop();const ctx=audio();if(!ctx){toast('이 브라우저는 소리를 못 내');return}
+  if(song.inst==='real'){const my=song;try{await loadReal(song)}catch(e){toast('피아노 소리를 못 가져왔어. 기본 소리로 들려줄게')}if(song!==my||P.on)return}
   const data=build(song,only);if(!data.ev.length)return;
   const bus=ctx.createGain();bus.connect(master(ctx));Object.assign(P,{on:true,data,bus,i:0,t0:ctx.currentTime+.1,last:-1});
   const tick=()=>{const now=ctx.currentTime;while(P.i<data.ev.length&&P.t0+data.ev[P.i].t<now+.15){const e=data.ev[P.i++];voice(ctx,bus,e,Math.max(now,P.t0+e.t),song.inst)}
@@ -242,14 +248,24 @@ function kara(k){const el=$('#kara');if(!song){el.textContent='';return}const la
   el.innerHTML=ln.pieces.map(p=>p.k<0?esc(p.t):`<span class="${p.k<=k?'on':''}">${esc(p.t)}</span>`).join('')}
 function blip(r){const ctx=audio();if(ctx)voice(ctx,master(ctx),{k:'mel',m:midiOf(song,r),d:.28},ctx.currentTime+.01,song.inst)}
 // 파일로 굽기
-async function renderSong(s){const data=build(s),sr=44100,oc=new OfflineAudioContext(2,Math.ceil((data.dur+1.2)*sr),sr),out=master(oc);
+async function renderSong(s){if(s.inst==='real')await loadReal(s);const data=build(s),sr=44100,oc=new OfflineAudioContext(2,Math.ceil((data.dur+1.2)*sr),sr),out=master(oc);
   for(const e of data.ev)voice(oc,out,e,e.t+.05,s.inst);return oc.startRendering()}
 function wav(buf){const n=buf.length,ch=buf.numberOfChannels,v=new DataView(new ArrayBuffer(44+n*ch*2)),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+n*ch*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*ch*2,true);
   const cs=[];for(let c=0;c<ch;c++)cs.push(buf.getChannelData(c));let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){v.setInt16(o,clamp(cs[c][i],-1,1)*32767,true);o+=2}
   return new Blob([v],{type:'audio/wav'})}
-async function exportWav(){if(!song.sections.some(s=>s.notes.length)){toast('먼저 멜로디를 만들어 줘');return}toast('노래 굽는 중…');
-  const b=wav(await renderSong(song)),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(song.title||'내 노래')+'.wav';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('WAV 파일로 저장했어')}
+function saveFile(b,ext){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(song.title||'내 노래')+ext;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const hasNotes=()=>song.sections.some(s=>s.notes.length)||(toast('먼저 멜로디를 만들어 줘'),false);
+async function exportWav(){if(!hasNotes()||!pro('WAV 파일로 저장'))return;toast('노래 굽는 중…');saveFile(wav(await renderSong(song)),'.wav');toast('WAV 파일로 저장했어')}
+// MIDI: 멜로디·코드·베이스·드럼 네 줄로 나눠 담는다 (다른 작곡 프로그램에서 열 수 있다)
+function midiFile(s){const d=build(s),tk=x=>Math.round(x/d.sd*240),DR={kick:36,snare:38,hat:42},T={mel:[0,[]],ch:[1,[]],bass:[2,[]],dr:[9,[]]};
+  for(const e of d.ev){const k=DR[e.k]?'dr':e.k,[c,a]=T[k],m=DR[e.k]||e.m,on=tk(e.t);a.push([on,0x90|c,m,k==='mel'?104:72],[Math.max(on+30,tk(e.t+e.d)),0x80|c,m,0])}
+  const vl=n=>{const b=[n&127];while(n>>=7)b.unshift(n&127|128);return b},us=Math.round(6e7/s.bpm),out=[77,84,104,100,0,0,0,6,0,1,0,4,1,224];
+  Object.values(T).forEach(([c,a],i)=>{a.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);const b=i?[]:[0,255,81,3,us>>16&255,us>>8&255,us&255];let last=0;
+    for(const[t,...m]of a){for(const x of vl(t-last))b.push(x);b.push(m[0],m[1],m[2]);last=t}b.push(0,255,47,0);
+    out.push(77,84,114,107,b.length>>>24&255,b.length>>16&255,b.length>>8&255,b.length&255);for(const x of b)out.push(x)});
+  return new Blob([new Uint8Array(out)],{type:'audio/midi'})}
+function exportMidi(){if(!hasNotes()||!pro('MIDI 파일로 저장'))return;saveFile(midiFile(song),'.mid');toast('MIDI 파일로 저장했어')}
 
 // ================= 가사 창고 (전부 이 앱을 위해 새로 쓴 가사) =================
 const BANK={
@@ -265,6 +281,14 @@ const BANK={
        c:[['눈이 와 온 세상이 하얗게','우리 발자국만 남겨 두자','손이 시려도 놓지 않을게','이 겨울은 네가 따뜻해'],['종소리 골목마다 울리면','작은 소원 하나 빌어 볼래','내년 겨울도 그다음에도','네 옆에서 첫눈 맞기를']]},
  우정:{v:[['운동장 끝 철봉에 매달려','누가 더 오래 버티나 했지','떨어져서 무릎이 까져도','둘이 마주 보며 웃었어'],['떡볶이 한 접시 가운데 두고','마지막 하나 서로 미루던','별것도 아닌 그 오후들이','지금 와 보니 전부였어']],
        c:[['야 친구야 거기 잘 있느냐','연락 못 해도 미안해 마라','십 년 만에 만나도 우린','어제 헤어진 것처럼 웃지'],['고맙다 내 편이 되어 줘서','말없이 옆에 앉아 줘서','멀리 있어도 알고 있어','네가 있어서 내가 든든해']]}};
+const MORE={
+ 사랑:[['편의점 앞 파란 의자에','컵라면 두 개 나란히 놓고','젓가락 하나 건네는 손이','왜 그렇게 떨렸을까'],['사랑해 한 번만 더 말할게','못 들은 척해도 괜찮아','내일도 모레도 그다음도','같은 말을 들려줄 테니']],
+ 이별:[['사진첩을 넘기다 멈춘 곳','웃고 있는 우리 둘이 있어','지우려던 손가락이 떨려','오늘도 그냥 덮어 두었어'],['안녕이란 말이 이렇게나','무거운 줄은 나도 몰랐어','돌아보지 말고 걸어가','내가 뒤에서 손 흔들게']],
+ 응원:[['책상 위에 쌓인 문제집과','식어 버린 커피 한 잔 옆에','꾸벅꾸벅 졸다 깬 새벽도','언젠가는 웃으며 말하겠지'],['일어나 다시 한 번 해 보자','넘어진 만큼 더 단단해져','끝까지 가 본 사람만이','저 너머 풍경을 볼 수 있어']],
+ 여행:[['민박집 마루에 벌렁 누워','처마 끝에 걸린 별을 세다','개구리 소리 자장가 삼아','신발도 못 벗고 잠들었지'],['걸어가자 발길 닿는 대로','시계는 가방 깊이 넣어 두고','오늘 만난 이 바람 냄새를','주머니에 넣어 돌아가자']],
+ 겨울:[['귤 한 봉지 까먹는 아랫목','손끝이 노랗게 물들어도','창밖엔 소복소복 눈이 오고','이불 속은 봄처럼 따뜻해'],['메리 크리스마스 내 사람아','올해도 곁에 있어 줘서','트리 불빛보다 반짝이는','네 눈 속에 내가 살고 싶어']],
+ 우정:[['교실 뒷문 옆 맨 끝자리에','쪽지 하나 접어 몰래 던져','선생님께 둘이 불려 가도','복도에서 킥킥 웃었지'],['건배하자 변한 건 없다고','흰머리 몇 가닥 늘었어도','네 앞에 서면 나는 언제나','열일곱 그때 그 애가 돼']]};
+for(const t in MORE){BANK[t].v.push(MORE[t][0]);BANK[t].c.push(MORE[t][1])}
 function lyricFor(theme,sec,i){const kind=/후렴/.test(sec.name)?'c':'v',a=BANK[theme][kind];let t=a[i%a.length].join('\n');
   if(t===sec.lyrics)t=a[(i+1)%a.length].join('\n');return t}
 
@@ -272,9 +296,32 @@ function lyricFor(theme,sec,i){const kind=/후렴/.test(sec.name)?'c':'v',a=BANK
 const KEY='nado.v1';let db={songs:[]},song=null,cur=0,sel=-1,undo=[];
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.songs))db=s}catch(e){}
 function store(){if(song)song.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('저장 공간이 꽉 찼어')}}
+{const q=new URLSearchParams(location.search);if(q.has('pro')){db.pro=q.get('pro')==='1';try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}}
+const FREE_SONGS=5;
+function pro(what){if(db.pro)return true;
+  sheet(`<h3>⭐ 프로에서 열리는 기능이야</h3><p style="margin:0 0 12px">"${esc(what)}"은(는) 프로에서 쓸 수 있어.</p>
+  <div class="card" style="line-height:2">💾 WAV·MIDI 파일로 저장<br>🎹 진짜 피아노 소리<br>📚 노래 무제한 보관 (무료는 ${FREE_SONGS}곡)</div>
+  <button class="big yel" id="buy">⭐ 프로 열기</button><p class="hint">작사·작곡·반주·재생·친구에게 보내기는 계속 무료야. 결제는 플레이 스토어 앱이 나오면 열려.</p>`);
+  $('#buy').onclick=()=>toast('아직 준비 중이야. 조금만 기다려 줘');return false}
+const room=()=>db.pro||db.songs.length<FREE_SONGS||pro('노래 '+(FREE_SONGS+1)+'곡 넘게 보관하기');
+const COVER={ballad:'🌙',dance:'🪩',kids:'🎈',rock:'🎸',trot:'🎤'};
+function cover(s){let n=0;for(const c of s.id||s.title)n=n*31+c.charCodeAt(0)>>>0;const a=n%360;return `<span class="ico" style="background:linear-gradient(135deg,hsl(${a} 95% 82%),hsl(${(a+70)%360} 95% 76%))">${COVER[s.style]||'🎵'}</span>`}
+const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
+function shareLink(){if(!hasNotes())return;const s=JSON.parse(JSON.stringify(song));delete s.id;delete s.at;delete s.demo;
+  const url=location.origin+location.pathname+'#s='+b64e(JSON.stringify(s));
+  if(navigator.share)navigator.share({title:song.title||'내 노래',text:'내가 만든 노래 들어 봐 🎵',url}).catch(()=>{});
+  else(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('주소를 복사했어. 친구한테 붙여서 보내'),()=>sheet(`<h3>이 주소를 보내 줘</h3><textarea rows="6" readonly>${esc(url)}</textarea>`))}
+// 받은 주소에서 노래를 꺼낸다. 남이 만든 자료라 값마다 범위를 확인한다.
+function fromHash(){const m=location.hash.match(/^#s=([\w-]+)/);if(!m)return null;history.replaceState(null,'',location.pathname+location.search);
+  try{const x=JSON.parse(b64d(m[1])),s=newSong(),int=(v,a,b,d)=>Number.isFinite(+v)?clamp(Math.round(+v),a,b):d,str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+    if(!Array.isArray(x.sections)||!x.sections.length)return null;
+    Object.assign(s,{title:str(x.title,30),bpm:int(x.bpm,60,170,96),key:int(x.key,0,11,0),wild:int(x.wild,0,100,30),mode:SCALE[x.mode]?x.mode:'maj',style:STYLES[x.style]?x.style:'ballad',inst:INSTS[x.inst]&&x.inst!=='real'?x.inst:'piano'});
+    s.sections=x.sections.slice(0,12).map(c=>({name:str(c.name,8)||'구간',lyrics:str(c.lyrics,2000),bars:int(c.bars,2,128,4),
+      chords:(Array.isArray(c.chords)?c.chords:[]).slice(0,128).map(v=>int(v,1,7,1)),notes:(Array.isArray(c.notes)?c.notes:[]).slice(0,900).map(n=>({s:int(n&&n.s,0,1023,0),r:int(n&&n.r,0,ROWS-1,3),l:int(n&&n.l,1,32,1)}))}));
+    return s}catch(e){return null}}
 function snap(){undo.push(JSON.stringify(song));if(undo.length>40)undo.shift()}
 function newSec(name){return{name,lyrics:'',notes:[],chords:[1,5,6,4],bars:4}}
-function newSong(){return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'',bpm:96,key:0,mode:'maj',style:'ballad',inst:'piano',mix:{drum:true,bass:true,chord:true},sections:[newSec('1절'),newSec('후렴')],at:Date.now()}}
+function newSong(){return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'',bpm:96,key:0,mode:'maj',style:'ballad',inst:'piano',mix:{drum:true,bass:true,chord:true},sections:[newSec('1절'),newSec('후렴')],wild:30,at:Date.now()}}
 // 내가 직접 쓴 시범곡: "숫자"는 줄 번호(0=솔 … 3=도 … 10=높은 도), "_길이", r=쉼
 function hand(lines){const notes=[];let s=0;for(const ln of lines)for(const tk of ln.split(' ')){if(tk[0]==='r'){s+=+tk.slice(1)||1;continue}const[r,l]=tk.split('_');notes.push({s,r:+r+TONIC,l:+l||1});s+=+l||1}return notes}
 function demo1(){const s=newSong();Object.assign(s,{title:'첫눈 오는 밤',bpm:84,style:'ballad',inst:'piano'});
@@ -292,17 +339,21 @@ const DEMOS=[['첫눈 오는 밤','발라드 · 손으로 쓴 곡',demo1],['박�
 function home(){stop();song=null;$('#bar').hidden=true;
   app.innerHTML=`<h1>♪ 너도 작곡가</h1><p class="sub">가사만 쓰면 멜로디와 반주가 붙어. 마음에 안 들면 손으로 콕콕 고치면 돼.</p>
   <button class="big yel" id="quick">🎁 한 방에 노래 만들기</button><div style="height:8px"></div><button class="big" id="blank">✏️ 빈 악보에서 시작</button>
-  <h2>내 노래</h2><div id="list"></div><h2>먼저 들어 보기 (고쳐 써도 돼)</h2><div id="demos"></div>`;
+  <p style="text-align:center;margin:12px 0 0">${db.pro?'<span class="hint">⭐ 프로 사용 중</span>':'<button class="chip" id="proInfo">⭐ 프로 알아보기</button>'}</p>
+  <h2>내 노래</h2><div id="list"></div><h2>먼저 들어 보기 (고쳐 써도 돼)</h2><div id="demos"></div><p class="hint" style="text-align:center;margin-top:20px"><a href="privacy.html" style="color:inherit">개인정보 처리방침</a></p>`;
+  if($('#proInfo'))$('#proInfo').onclick=()=>pro('프로 기능');
   const list=$('#list'),ss=db.songs.slice().sort((a,b)=>b.at-a.at);
-  list.innerHTML=ss.length?ss.map(s=>`<div class="card song"><span class="ico">🎵</span><button class="go" data-id="${s.id}"><b>${esc(s.title||'제목 없는 노래')}</b><small>${STYLES[s.style].n} · ${s.sections.map(x=>esc(x.name)).join(' ')}</small></button><button class="fit ghost" data-del="${s.id}" aria-label="지우기">🗑</button></div>`).join(''):'<p class="hint">아직 만든 노래가 없어. 위 단추를 눌러 봐.</p>';
+  list.innerHTML=ss.length?ss.map(s=>`<div class="card song">${cover(s)}<button class="go" data-id="${s.id}"><b>${esc(s.title||'제목 없는 노래')}</b><small>${STYLES[s.style].n} · ${s.sections.map(x=>esc(x.name)).join(' ')}</small></button><button class="fit ghost" data-mix="${s.id}" aria-label="리믹스">🔀</button><button class="fit ghost" data-del="${s.id}" aria-label="지우기">🗑</button></div>`).join(''):'<p class="hint">아직 만든 노래가 없어. 위 단추를 눌러 봐.</p>';
   $('#demos').innerHTML=DEMOS.map((d,i)=>`<div class="card song"><span class="ico">🎧</span><button class="go" data-demo="${i}"><b>${d[0]}</b><small>${d[1]}</small></button></div>`).join('');
-  $('#quick').onclick=quick;$('#blank').onclick=()=>{const s=newSong();db.songs.push(s);open(s)};
+  $('#quick').onclick=quick;$('#blank').onclick=()=>{if(!room())return;const s=newSong();db.songs.push(s);open(s)};
   list.onclick=e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.id)open(db.songs.find(s=>s.id===b.dataset.id));
+    else if(b.dataset.mix){if(!room())return;audio();const o=db.songs.find(x=>x.id===b.dataset.mix),s=JSON.parse(JSON.stringify(o)),ks=Object.keys(STYLES);delete s.demo;
+      s.id=newSong().id;s.style=ks[(ks.indexOf(o.style)+1)%ks.length];s.bpm=STYLES[s.style].bpm;s.title=(o.title||'노래')+' '+STYLES[s.style].n+' 리믹스';db.songs.push(s);open(s);play();toast(STYLES[s.style].n+' 반주로 바꿔 봤어')}
     else if(b.dataset.del){const s=db.songs.find(x=>x.id===b.dataset.del);if(confirm(`"${s.title||'제목 없는 노래'}" 지울까? 되돌릴 수 없어.`)){db.songs=db.songs.filter(x=>x!==s);store();home()}}};
-  $('#demos').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();const i=+b.dataset.demo;let s=db.songs.find(x=>x.demo===i);if(!s){s=DEMOS[i][2]();s.demo=i;db.songs.push(s)}open(s);play()}}
+  $('#demos').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();const i=+b.dataset.demo;let s=db.songs.find(x=>x.demo===i);if(!s){if(!room())return;s=DEMOS[i][2]();s.demo=i;db.songs.push(s)}open(s);play()}}
 function open(s){song=s;cur=0;sel=-1;undo=[];store();$('#bar').hidden=false;editor();scrollTo(0,0)}
-function quick(){audio();sheet(`<h3>어떤 노래로 할까?</h3><label class="f">이야기</label><div class="chips" id="qT">${Object.keys(BANK).map((t,i)=>`<button class="chip${i?'':' on'}">${t}</button>`).join('')}</div>
+function quick(){if(!room())return;audio();sheet(`<h3>어떤 노래로 할까?</h3><label class="f">이야기</label><div class="chips" id="qT">${Object.keys(BANK).map((t,i)=>`<button class="chip${i?'':' on'}">${t}</button>`).join('')}</div>
   <label class="f">분위기</label><div class="chips" id="qS">${Object.entries(STYLES).map(([k,v],i)=>`<button class="chip${i?'':' on'}" data-k="${k}">${v.n}</button>`).join('')}</div>
   <div style="height:16px"></div><button class="big yel" id="qGo">만들어 줘</button>`);
   for(const id of['#qT','#qS'])$(id).onclick=e=>{if(e.target.matches('.chip')){$(id).querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));e.target.classList.add('on')}};
@@ -324,11 +375,13 @@ function editor(){const sec=song.sections[cur];fit(sec);
   <details id="set"${setOpen?' open':''}><summary>곡 설정</summary>
    <label class="f">반주</label><div class="chips" id="sStyle">${Object.entries(STYLES).map(([k,v])=>`<button class="chip${song.style===k?' on':''}" data-k="${k}">${v.n}</button>`).join('')}</div>
    <label class="f">멜로디 악기</label><div class="chips" id="sInst">${Object.entries(INSTS).map(([k,v])=>`<button class="chip${song.inst===k?' on':''}" data-k="${k}">${v}</button>`).join('')}</div>
+   <label class="f">멜로디 성격 — 얌전 ↔ 엉뚱 (다음 작곡부터)</label><input type="range" id="wild" min="0" max="100" value="${song.wild??30}">
    <label class="f">빠르기 <b id="bpmV">${song.bpm}</b></label><input type="range" id="bpm" min="60" max="170" value="${song.bpm}">
    <div class="row"><div><label class="f">높이(조)</label><select id="key">${KEYS.map((k,i)=>`<option value="${i}"${i===song.key?' selected':''}>${k}</option>`).join('')}</select></div>
    <div><label class="f">느낌</label><select id="mode"><option value="maj"${song.mode==='maj'?' selected':''}>밝게 (장조)</option><option value="min"${song.mode==='min'?' selected':''}>슬프게 (단조)</option></select></div></div>
    <label class="f">켜고 끄기</label><div class="chips" id="sMix">${[['drum','드럼'],['bass','베이스'],['chord','코드']].map(([k,n])=>`<button class="chip${song.mix[k]?' on':''}" data-k="${k}">${n}</button>`).join('')}</div></details>
-  <div class="row"><button id="wav">💾 WAV로 저장</button><button id="copy">📋 가사·코드 복사</button></div>`;
+  <div class="row"><button class="mint" id="share">🔗 친구에게 보내기</button><button id="copy">📋 가사·코드</button></div>
+  <div class="row"><button id="wav">💾 WAV${db.pro?'':' ⭐'}</button><button id="mid">🎼 MIDI${db.pro?'':' ⭐'}</button></div>`;
   grid();
   $('#back').onclick=()=>{store();home()};
   $('#title').oninput=e=>{song.title=e.target.value;store()};
@@ -343,10 +396,10 @@ function editor(){const sec=song.sections[cur];fit(sec);
   $('#tZ').onclick=()=>{if(!undo.length){toast('되돌릴 게 없어');return}stop();const i=db.songs.indexOf(song);song=db.songs[i]=JSON.parse(undo.pop());cur=Math.min(cur,song.sections.length-1);sel=-1;store();editor()};
   $('#set').ontoggle=e=>setOpen=e.target.open;
   const pick=(id,fn)=>$(id).onclick=e=>{if(e.target.matches('.chip')){fn(e.target.dataset.k);store();editor();if(P.on)play(P.only)}};
-  pick('#sStyle',k=>{song.style=k;song.bpm=STYLES[k].bpm});pick('#sInst',k=>song.inst=k);pick('#sMix',k=>song.mix[k]=!song.mix[k]);
-  $('#bpm').oninput=e=>{song.bpm=+e.target.value;$('#bpmV').textContent=song.bpm};$('#bpm').onchange=()=>store();
+  pick('#sStyle',k=>{song.style=k;song.bpm=STYLES[k].bpm});pick('#sInst',k=>{if(k==='real'){if(!pro('진짜 피아노 소리'))return;loadReal(song).catch(()=>{})}song.inst=k});pick('#sMix',k=>song.mix[k]=!song.mix[k]);
+  $('#bpm').oninput=e=>{song.bpm=+e.target.value;$('#bpmV').textContent=song.bpm};$('#bpm').onchange=()=>store();$('#wild').onchange=e=>{song.wild=+e.target.value;store()};
   $('#key').onchange=e=>{song.key=+e.target.value;store();editor()};$('#mode').onchange=e=>{song.mode=e.target.value;store();editor()};
-  $('#wav').onclick=exportWav;$('#copy').onclick=copyText}
+  $('#wav').onclick=exportWav;$('#mid').onclick=exportMidi;$('#share').onclick=shareLink;$('#copy').onclick=copyText}
 let setOpen=false;
 function edit(fn){if(sel<0)return;snap();const sec=song.sections[cur],n=sec.notes[sel];fn(n);tidy(sec);sel=sec.notes.indexOf(n);store();grid()}
 function grid(){const sec=song.sections[cur],lay=layout(sec),g=$('#grid'),W=sec.bars*8*CW;tidy(sec);
@@ -378,7 +431,7 @@ function secMenu(){const sec=song.sections[cur];sheet(`<h3>"${esc(sec.name)}" �
   $('#mL').onclick=()=>mv(-1);$('#mR').onclick=()=>mv(1);
   $('#mC').onclick=()=>{snap();sec.notes=[];sel=-1;store();closeSheet();editor();toast('비웠어. 되돌리기로 살릴 수 있어')};
   $('#mD').onclick=()=>{if(song.sections.length<2){toast('구간은 하나는 있어야 해');return}snap();stop();song.sections.splice(cur,1);cur=Math.max(0,cur-1);sel=-1;store();closeSheet();editor();toast('지웠어. 되돌리기로 살릴 수 있어')}}
-function writeSheet(){const sec=song.sections[cur];sheet(`<h3>어떤 이야기를 쓸까?</h3><div class="chips">${Object.keys(BANK).map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('')}</div><p class="hint">"${esc(sec.name)}" 가사를 써 줄게. 이야기마다 두 가지씩 있어서, 또 누르면 다른 쪽이 나와.</p>`);
+function writeSheet(){const sec=song.sections[cur];sheet(`<h3>어떤 이야기를 쓸까?</h3><div class="chips">${Object.keys(BANK).map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('')}</div><p class="hint">"${esc(sec.name)}" 가사를 써 줄게. 이야기마다 세 가지씩 있어서, 또 누르면 다른 가사가 나와.</p>`);
   $('#box').onclick=e=>{const t=e.target.dataset&&e.target.dataset.t;if(!t)return;snap();sec.lyrics=lyricFor(t,sec,Math.floor(Math.random()*8));
     const had=sec.notes.length;if(!had)compose(song,cur,Math.floor(Math.random()*1e9));store();$('#box').onclick=null;closeSheet();editor();toast(had?'가사를 바꿨어':'가사 쓰고 멜로디도 붙였어')}}
 function copyText(){const t=(song.title||'제목 없는 노래')+`  (${KEYS[song.key]}${song.mode==='min'?'m':''}, ♩=${song.bpm})\n\n`+song.sections.map(s=>`[${s.name}]\n${s.chords.map(c=>chordName(song,c)).join(' | ')}\n${s.lyrics}`).join('\n\n');
@@ -386,8 +439,9 @@ function copyText(){const t=(song.title||'제목 없는 노래')+`  (${KEYS[song
 
 $('#bAll').onclick=()=>{audio();P.only=null;play()};$('#bSec').onclick=()=>{audio();P.only=cur;play(cur)};$('#bStop').onclick=stop;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
-$('#go').onclick=()=>{const ctx=audio();if(ctx)[60,64,67,72].forEach((m,i)=>voice(ctx,master(ctx),{k:'mel',m,d:.22},ctx.currentTime+.02+i*.11,'box'));$('#splash').remove()};
+if($('#go'))$('#go').onclick=()=>{const ctx=audio();if(ctx)[60,64,67,72].forEach((m,i)=>voice(ctx,master(ctx),{k:'mel',m,d:.22},ctx.currentTime+.02+i*.11,'box'));$('#splash').remove()};
 home();
+{const got=fromHash();if(got){db.songs.push(got);$('#splash').remove();open(got);toast('친구가 보낸 노래야. ▶ 처음부터를 눌러 봐')}}
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
