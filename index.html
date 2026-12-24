@@ -435,6 +435,19 @@ function demo2(){const s=newSong();Object.assign(s,{title:'박수 칠게',bpm:11
   s.sections[0].lyrics=BANK.응원.v[1].join('\n');s.sections[1].lyrics=BANK.응원.c[1].join('\n');compose(s,0,2024);compose(s,1,1225);return s}
 function demo3(){const s=newSong();Object.assign(s,{title:'식은 국물',bpm:78,style:'ballad',inst:'flute',mode:'min',key:9});
   s.sections[0].lyrics=BANK.이별.v[1].join('\n');s.sections[1].lyrics=BANK.이별.c[0].join('\n');compose(s,0,77);compose(s,1,303);return s}
+// 저작권이 끝난 옛 노래(멜로디만 옛것, 가사는 새로 씀)
+function old(title,o,secs){return()=>{const s=newSong();Object.assign(s,{title},o);s.sections=secs.map(([name,lyrics,chords,lines])=>({name,lyrics,bars:chords.length,chords,notes:hand(lines)}));return s}}
+const OLD=[['작은 별','옛 노래 · 오르골',old('작은 별',{style:'kids',inst:'box',bpm:100},[
+  ['1절','까만 밤에 별 하나\n내 창가에 내려와\n잘 자라고 속삭여\n꿈길까지 따라와\n까만 밤에 별 하나\n내 맘에도 떠 있네',[1,4,4,1,1,5,1,5,1,4,4,1],
+   ['0_2 0_2 4_2 4_2 5_2 5_2 4_4','3_2 3_2 2_2 2_2 1_2 1_2 0_4','4_2 4_2 3_2 3_2 2_2 2_2 1_4','4_2 4_2 3_2 3_2 2_2 2_2 1_4','0_2 0_2 4_2 4_2 5_2 5_2 4_4','3_2 3_2 2_2 2_2 1_2 1_2 0_4']]])],
+ ['환희의 송가','베토벤 · 오르간',old('환희의 송가',{style:'rock',inst:'organ',bpm:112,key:7},[
+  ['1절','오늘 하루 참 잘했어\n어깨를 활짝 펴 봐\n넘어져도 또 일어나\n내일은 더 빛날 너',[1,5,1,5,1,5,1,1],
+   ['2_2 2_2 3_2 4_2 4_2 3_2 2_2 1_2','0_2 0_2 1_2 2_2 2_3 1_1 1_4','2_2 2_2 3_2 4_2 4_2 3_2 2_2 1_2','0_2 0_2 1_2 2_2 1_3 0_1 0_4']]])],
+ ['징글벨','옛 캐럴 · 실로폰',old('징글벨',{style:'dance',inst:'marimba',bpm:112,key:5},[
+  ['1절','눈 온다 눈 온다\n하얗게 덮여\n장갑 끼고 모자도 쓰고\n골목으로 가자',[1,1,1,1,4,1,5,5],
+   ['2_2 2_2 2_4 2_2 2_2 2_4','2_2 4_2 0_3 1_1 2_8','3_2 3_2 3_3 3_1 3_2 2_2 2_2 2_1 2_1','2_2 1_2 1_2 2_2 1_4 4_4']],
+  ['2절','눈 뭉쳐 눈 뭉쳐\n둥글게 굴려\n코는 당근 눈은 검은 콩\n우리 눈사람',[1,1,1,1,4,1,5,1],
+   ['2_2 2_2 2_4 2_2 2_2 2_4','2_2 4_2 0_3 1_1 2_8','3_2 3_2 3_3 3_1 3_2 2_2 2_2 2_1 2_1','4_2 4_2 3_2 1_2 0_8']]])]];
 function gen(title,theme,o,seed){return()=>{const s=newSong();Object.assign(s,{title,wild:35},o);if(!o.bpm)s.bpm=STYLES[s.style].bpm;s.sections=[newSec('1절'),newSec('후렴'),newSec('2절'),newSec('후렴')];
   s.sections.forEach((sec,i)=>{const a=BANK[theme][i%2?'c':'v'];sec.lyrics=a[(i>>1)%a.length].join('\n');if(i===3){const c=s.sections[1];sec.lyrics=c.lyrics;sec.chords=[...c.chords];sec.bars=c.bars;sec.notes=c.notes.map(n=>({...n}))}else compose(s,i,seed+i*7)});return s}}
 const DEMOS=[['첫눈 오는 밤','발라드 · 피아노',demo1],['박수 칠게','트로트 · 신스',demo2],['식은 국물','단조 발라드 · 피리',demo3],
@@ -446,7 +459,7 @@ const DEMOS=[['첫눈 오는 밤','발라드 · 피아노',demo1],['박수 칠�
  ['달빛 편지','단조 발라드 · 가야금풍',gen('달빛 편지','이별',{style:'ballad',inst:'koto',key:2,mode:'min',bpm:72},61)],
  ['다시 뛰어','록 · 오르간',gen('다시 뛰어','응원',{style:'rock',inst:'organ',key:9,bpm:126},71)],
  ['우리 여행','트로트 · 통기타',gen('우리 여행','여행',{style:'trot',inst:'guitar',key:0},83)],
- ['안녕 내 사랑','댄스 · 일렉 기타',gen('안녕 내 사랑','이별',{style:'dance',inst:'lead',key:4,mode:'min',bpm:118},97)]];
+ ['안녕 내 사랑','댄스 · 일렉 기타',gen('안녕 내 사랑','이별',{style:'dance',inst:'lead',key:4,mode:'min',bpm:118},97)],...OLD];
 
 // ================= 첫 화면 =================
 function home(){stop();song=null;$('#bar').hidden=true;
