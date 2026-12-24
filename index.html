@@ -220,20 +220,21 @@ function backing(song,c,t0,sd,ev){const sc=SCALE[song.mode],mix=song.mix,st=song
   else{B(0,bass,2);B(4,fifth,2);[0,4].forEach(s=>D(s,'kick',.65));[2,6].forEach(s=>{D(s,'snare',.26);C(s,1,.08,'triangle',.15)});[3,7].forEach(s=>{C(s,.8,.05,'triangle',.15);D(s,'hat',.09)})}}
 function build(song,only){const sd=30/song.bpm,ev=[],marks=[],secs=[];let off=0;
   song.sections.forEach((sec,si)=>{if(only!=null&&si!==only)return;fit(sec);
-    sorted(sec).forEach((n,k)=>{ev.push({t:(off+n.s)*sd,d:n.l*sd*.96,m:midiOf(song,n.r),k:'mel'});marks.push({t:(off+n.s)*sd,si,k})});
+    sorted(sec).forEach((n,k)=>{if(song.mix.mel!==false)ev.push({t:(off+n.s)*sd,d:n.l*sd*.96,m:midiOf(song,n.r),k:'mel'});marks.push({t:(off+n.s)*sd,si,k})});
     for(let b=0;b<sec.bars;b++)backing(song,sec.chords[b],(off+b*8)*sd,sd,ev);
     secs.push({si,t0:off*sd,t1:(off+sec.bars*8)*sd});off+=sec.bars*8});
   ev.sort((a,b)=>a.t-b.t);return{ev,marks,secs,sd,dur:off*sd}}
 // 재생
 const P={on:false};
-async function play(only){stop();const ctx=audio();if(!ctx){toast('이 브라우저는 소리를 못 내');return}
-  if(song.inst==='real'){const my=song;try{await loadReal(song)}catch(e){toast('피아노 소리를 못 가져왔어. 기본 소리로 들려줄게')}if(song!==my||P.on)return}
+async function play(only,at,recording,forceInst){stop();const ctx=audio();if(!ctx){toast('이 브라우저는 소리를 못 내');return}
+  P.inst=forceInst||song.inst;if(P.inst==='real'){const my=song;try{await loadReal(song)}catch(e){toast('피아노 소리를 못 가져왔어. 기본 소리로 들려줄게')}if(song!==my||P.on)return}
   const data=build(song,only);if(!data.ev.length)return;
-  const bus=ctx.createGain();bus.connect(master(ctx));Object.assign(P,{on:true,data,bus,i:0,t0:ctx.currentTime+.1,last:-1});
-  const tick=()=>{const now=ctx.currentTime;while(P.i<data.ev.length&&P.t0+data.ev[P.i].t<now+.15){const e=data.ev[P.i++];voice(ctx,bus,e,Math.max(now,P.t0+e.t),song.inst)}
+  const bus=ctx.createGain();bus.connect(master(ctx));Object.assign(P,{on:true,data,bus,i:0,t0:at||ctx.currentTime+.1,last:-1,vsrc:null});
+  const vx=VOX[song.id];if(vx&&only==null&&!recording&&song.mix.vox!==false)P.vsrc=voxSrc(ctx,bus,vx,song,P.t0);
+  const tick=()=>{const now=ctx.currentTime;while(P.i<data.ev.length&&P.t0+data.ev[P.i].t<now+.15){const e=data.ev[P.i++];voice(ctx,bus,e,Math.max(now,P.t0+e.t),P.inst)}
     if(now>P.t0+data.dur+.3)stop()};
   tick();P.timer=setInterval(tick,25);P.raf=requestAnimationFrame(follow)}
-function stop(){if(!P.on)return;P.on=false;clearInterval(P.timer);cancelAnimationFrame(P.raf);
+function stop(){clearTimeout(P.pv);if(!P.on)return;P.on=false;if(P.rec&&P.rec.state!=='inactive')P.rec.stop();try{P.vsrc&&P.vsrc.stop()}catch(e){}clearInterval(P.timer);cancelAnimationFrame(P.raf);
   const b=P.bus;b.gain.setTargetAtTime(0,ac.currentTime,.02);setTimeout(()=>b.disconnect(),300);
   document.querySelectorAll('.note.play').forEach(n=>n.classList.remove('play'));const ph=$('.ph');if(ph)ph.style.display='none';kara(-1)}
 function follow(){if(!P.on)return;const t=ac.currentTime-P.t0,d=P.data;P.raf=requestAnimationFrame(follow);if(t<0)return;
@@ -247,9 +248,68 @@ function kara(k){const el=$('#kara');if(!song){el.textContent='';return}const la
   const ln=lay.lines.find(l=>k>=l.first&&k<l.first+l.n);if(!ln){el.textContent='♪';return}
   el.innerHTML=ln.pieces.map(p=>p.k<0?esc(p.t):`<span class="${p.k<=k?'on':''}">${esc(p.t)}</span>`).join('')}
 function blip(r){const ctx=audio();if(ctx)voice(ctx,master(ctx),{k:'mel',m:midiOf(song,r),d:.28},ctx.currentTime+.01,song.inst)}
+// ---------- 내 목소리 ----------
+const VOX={};let idbP;
+function idb(){return idbP||(idbP=new Promise((res,rej)=>{const q=indexedDB.open('nado',1);q.onupgradeneeded=()=>q.result.createObjectStore('vox');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))}
+async function idbDo(mode,fn){const d=await idb();return new Promise((res,rej)=>{const tx=d.transaction('vox',mode),q=fn(tx.objectStore('vox'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)})}
+async function loadVox(s){if(VOX[s.id]!==undefined)return;VOX[s.id]=null;
+  try{const v=await idbDo('readonly',o=>o.get(s.id)),ctx=audio();if(v&&ctx)VOX[s.id]={buf:await ctx.decodeAudioData(await v.blob.arrayBuffer()),off:v.off}}catch(e){}}
+function voxSrc(ctx,out,vx,s,when){const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=vx.buf;g.gain.value=1.5;src.connect(g);g.connect(out);
+  const o=vx.off+(s.lat??120)/1000;if(o>=0)src.start(when,o);else src.start(when-o,0);return src}
+async function record(){if(P.rec)return;stop();const ctx=audio();
+  if(!ctx||!navigator.mediaDevices||!window.MediaRecorder){toast('이 브라우저는 녹음을 못 해');return}if(!hasNotes())return;
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){toast('마이크를 쓸 수 있게 허락해 줘');return}
+  const rec=new MediaRecorder(stream),chunks=[],my=song;let off=0;rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstart=()=>{const t=ctx.currentTime,sd=30/my.bpm;off=8*sd+.15;                 // 예비박 네 번(한 마디) 뒤에 반주가 시작한다
+    for(let i=0;i<4;i++)voice(ctx,master(ctx),{k:'hat',v:.4},t+.15+i*2*sd);
+    P.only=null;play(null,t+off,true);P.rec=rec;toast('🎙 녹음 중… 다 부르면 ■ 를 눌러')};
+  rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());P.rec=null;
+    try{const blob=new Blob(chunks,{type:rec.mimeType}),buf=await ctx.decodeAudioData(await blob.arrayBuffer());if(buf.duration<off+1){toast('너무 짧아서 담지 않았어');return}
+      VOX[my.id]={buf,off};await idbDo('readwrite',o=>o.put({blob,off},my.id));toast('목소리를 담았어. ▶ 처음부터로 들어 봐')}catch(e){toast('녹음을 저장하지 못했어')}
+    if(song===my)voxCard()};
+  rec.start()}
+// 무료 사용자에게 진짜 피아노를 10초만 들려준다
+async function previewReal(){if(!hasNotes())return;toast('⭐ 진짜 피아노로 10초만 들려줄게');P.only=cur;await play(cur,null,false,'real');
+  P.pv=setTimeout(()=>{if(P.on){stop();pro('진짜 피아노 소리')}},10000)}
+function voxCard(){const el=$('#vox');if(!el||!song)return;const v=VOX[song.id],lat=song.lat??120;
+  el.innerHTML=`<b style="font-size:18px">🎙 내 목소리</b><p class="hint" style="margin:4px 0 10px">${v?`녹음한 목소리가 있어 (${Math.max(1,Math.round(v.buf.duration-v.off))}초). "▶ 처음부터"를 누르면 같이 들려.`:'이어폰을 끼고 반주에 맞춰 불러 봐. 딱딱 네 번 울린 뒤에 반주가 시작해.'}</p>
+  <div class="row"><button class="pink" id="recB">${v?'● 다시 녹음':'● 녹음하기'}</button>${v?'<button id="recX">목소리 지우기</button>':''}</div>
+  ${v?`<label class="f">박자 맞추기 — 목소리가 반주보다 늦으면 오른쪽으로 <b id="latV">${lat}</b></label><input type="range" id="lat" min="-200" max="400" step="10" value="${lat}">`:''}`;
+  $('#recB').onclick=record;if(!v)return;
+  $('#recX').onclick=async()=>{if(!confirm('녹음한 목소리를 지울까? 되돌릴 수 없어.'))return;stop();VOX[song.id]=null;await idbDo('readwrite',o=>o.delete(song.id)).catch(()=>{});voxCard()};
+  $('#lat').oninput=e=>{song.lat=+e.target.value;$('#latV').textContent=song.lat};$('#lat').onchange=()=>store()}
+// ---------- 발매 꾸러미 ----------
+function coverPng(s,artist){const c=document.createElement('canvas');c.width=c.height=3000;const x=c.getContext('2d');let n=0;for(const ch of s.id)n=n*31+ch.charCodeAt(0)>>>0;
+  const a=n%360,g=x.createLinearGradient(0,0,3000,3000);g.addColorStop(0,`hsl(${a} 95% 82%)`);g.addColorStop(1,`hsl(${(a+70)%360} 95% 72%)`);x.fillStyle=g;x.fillRect(0,0,3000,3000);
+  x.textAlign='center';x.font='1100px Jua,sans-serif';x.fillText(COVER[s.style]||'🎵',1500,1560);x.fillStyle='#4a3560';
+  const t=s.title||'제목 없는 노래';let fz=420;x.font=fz+'px Jua,sans-serif';while(x.measureText(t).width>2600&&fz>120){fz-=20;x.font=fz+'px Jua,sans-serif'}x.fillText(t,1500,2280);
+  x.font='190px Jua,sans-serif';x.fillText(artist,1500,2590);return new Promise(res=>c.toBlob(res,'image/png'))}
+const isSample=s=>s.sections.some(c=>Object.values(BANK).some(b=>[...b.v,...b.c].some(l=>l.join('\n')===c.lyrics.trim())));
+function kit(){if(!hasNotes())return;const sample=isSample(song),vox=!!VOX[song.id];
+  sheet(`<h3>🚀 발매 꾸러미</h3><p class="hint">음원 유통사에 올릴 때 필요한 세 가지를 한 번에 만들어 줘: 음원(WAV), 표지 그림(3000×3000), 발매 정보(가사·크레딧).</p>
+  ${sample?'<div class="card" style="background:#ffe9ef">⚠️ 이 노래에는 앱이 써 준 견본 가사가 들어 있어. 견본은 누구나 똑같이 받으니까, 발매할 노래는 가사를 직접 써야 해.</div>':''}
+  ${vox?'':'<div class="card" style="background:#fff7d6">🎙 아직 목소리가 없어. 연주곡으로 낼 게 아니면 먼저 녹음해 줘.</div>'}
+  <img id="kPrev" alt="표지 미리보기" style="display:block;width:62%;margin:4px auto 6px;border:2px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--line)">
+  <p class="hint" style="text-align:center;margin:0">네 노래 표지는 벌써 이렇게 준비돼 있어</p>
+  <label class="f">가수 이름 (활동명)</label><input type="text" id="kArt" maxlength="30" value="${esc(db.artist||'')}">
+  <label class="f">작사·작곡 이름 (본명 또는 필명)</label><input type="text" id="kWri" maxlength="30" value="${esc(db.writer||'')}">
+  <div style="height:14px"></div><button class="big yel" id="kGo">꾸러미 받기${db.pro?'':' ⭐'}</button>
+  <div style="height:8px"></div><button class="big" id="kGuide">📘 음원 내는 법 보기</button>`);
+  $('#kGuide').onclick=guide;
+  const prev=()=>document.fonts.load('400px Jua').then(()=>coverPng(song,$('#kArt')?$('#kArt').value.trim()||'가수 이름':'')).then(b=>{const i=$('#kPrev');if(i){URL.revokeObjectURL(i.src);i.src=URL.createObjectURL(b)}});prev();$('#kArt').onchange=prev;
+  $('#kGo').onclick=async()=>{db.artist=$('#kArt').value.trim();db.writer=$('#kWri').value.trim()||db.artist;store();
+    if(!db.artist){toast('가수 이름을 적어 줘');return}if(!pro('발매 꾸러미'))return;closeSheet();toast('꾸러미 만드는 중…');
+    const buf=await renderSong(song),sec=Math.round(buf.duration);saveFile(wav(buf),'.wav');await new Promise(r=>setTimeout(r,600));
+    await document.fonts.load('400px Jua');saveFile(await coverPng(song,db.artist),'_표지.png');await new Promise(r=>setTimeout(r,600));
+    const txt=[`제목: ${song.title||'제목 없는 노래'}`,`가수: ${db.artist}`,`작사: ${db.writer}`,`작곡: ${db.writer}`,`길이: ${Math.floor(sec/60)}분 ${sec%60}초`,`빠르기: ${song.bpm} BPM`,`조: ${KEYS[song.key]}${song.mode==='min'?' 단조':' 장조'}`,`분위기: ${STYLES[song.style].n}`,`목소리: ${vox?'있음 (직접 녹음)':'없음 (연주곡)'}`,'',
+      '[만든 방법 — 유통사가 물으면 이대로 답하세요]','· 가사: 직접 씀','· 멜로디·반주: "너도 작곡가" 앱의 자동 작곡(정해진 규칙으로 음을 고르는 방식)으로 뼈대를 만들고 직접 고침','· 목소리: '+(vox?'직접 부르고 녹음함':'없음'),'',
+      '[가사]',...song.sections.map(s=>`\n(${s.name})\n${s.lyrics}`),'','[파일]','· 음원: WAV 44.1kHz 16비트 스테레오','· 표지: PNG 3000×3000'].join('\r\n');
+    saveFile(new Blob(['\ufeff'+txt],{type:'text/plain'}),'_발매정보.txt');toast('세 파일을 저장했어. 내려받기 폴더를 봐')}}
+function guide(){sheet(GUIDE)}
 // 파일로 굽기
 async function renderSong(s){if(s.inst==='real')await loadReal(s);const data=build(s),sr=44100,oc=new OfflineAudioContext(2,Math.ceil((data.dur+1.2)*sr),sr),out=master(oc);
-  for(const e of data.ev)voice(oc,out,e,e.t+.05,s.inst);return oc.startRendering()}
+  for(const e of data.ev)voice(oc,out,e,e.t+.05,s.inst);
+  const vx=VOX[s.id];if(vx&&s.mix.vox!==false)voxSrc(oc,out,vx,s,.05);return oc.startRendering()}
 function wav(buf){const n=buf.length,ch=buf.numberOfChannels,v=new DataView(new ArrayBuffer(44+n*ch*2)),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+n*ch*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*ch*2,true);
   const cs=[];for(let c=0;c<ch;c++)cs.push(buf.getChannelData(c));let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){v.setInt16(o,clamp(cs[c][i],-1,1)*32767,true);o+=2}
@@ -293,6 +353,7 @@ function lyricFor(theme,sec,i){const kind=/후렴/.test(sec.name)?'c':'v',a=BANK
   if(t===sec.lyrics)t=a[(i+1)%a.length].join('\n');return t}
 
 // ================= 저장 =================
+const GUIDE=`<h3>📘 음원 내는 법</h3><p class="hint">준비 중이야.</p>`;
 const KEY='nado.v1';let db={songs:[]},song=null,cur=0,sel=-1,undo=[];
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.songs))db=s}catch(e){}
 function store(){if(song)song.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('저장 공간이 꽉 찼어')}}
@@ -300,8 +361,8 @@ function store(){if(song)song.at=Date.now();try{localStorage.setItem(KEY,JSON.st
 const FREE_SONGS=5;
 function pro(what){if(db.pro)return true;
   sheet(`<h3>⭐ 프로에서 열리는 기능이야</h3><p style="margin:0 0 12px">"${esc(what)}"은(는) 프로에서 쓸 수 있어.</p>
-  <div class="card" style="line-height:2">💾 WAV·MIDI 파일로 저장<br>🎹 진짜 피아노 소리<br>📚 노래 무제한 보관 (무료는 ${FREE_SONGS}곡)</div>
-  <button class="big yel" id="buy">⭐ 프로 열기</button><p class="hint">작사·작곡·반주·재생·친구에게 보내기는 계속 무료야. 결제는 플레이 스토어 앱이 나오면 열려.</p>`);
+  <div class="card" style="line-height:2">🚀 발매 꾸러미 (음원·표지·발매 정보)<br>💾 WAV·MIDI 파일로 저장<br>🎹 진짜 피아노 소리<br>📚 노래 무제한 보관 (무료는 ${FREE_SONGS}곡)</div>
+  <button class="big yel" id="buy">⭐ 프로 열기</button><p class="hint">작사·작곡·반주·목소리 녹음·친구에게 보내기는 계속 무료야. 결제는 플레이 스토어 앱이 나오면 열려.</p>`);
   $('#buy').onclick=()=>toast('아직 준비 중이야. 조금만 기다려 줘');return false}
 const room=()=>db.pro||db.songs.length<FREE_SONGS||pro('노래 '+(FREE_SONGS+1)+'곡 넘게 보관하기');
 const COVER={ballad:'🌙',dance:'🪩',kids:'🎈',rock:'🎸',trot:'🎤'};
@@ -340,7 +401,8 @@ function home(){stop();song=null;$('#bar').hidden=true;
   app.innerHTML=`<h1>♪ 너도 작곡가</h1><p class="sub">가사만 쓰면 멜로디와 반주가 붙어. 마음에 안 들면 손으로 콕콕 고치면 돼.</p>
   <button class="big yel" id="quick">🎁 한 방에 노래 만들기</button><div style="height:8px"></div><button class="big" id="blank">✏️ 빈 악보에서 시작</button>
   <p style="text-align:center;margin:12px 0 0">${db.pro?'<span class="hint">⭐ 프로 사용 중</span>':'<button class="chip" id="proInfo">⭐ 프로 알아보기</button>'}</p>
-  <h2>내 노래</h2><div id="list"></div><h2>먼저 들어 보기 (고쳐 써도 돼)</h2><div id="demos"></div><p class="hint" style="text-align:center;margin-top:20px"><a href="privacy.html" style="color:inherit">개인정보 처리방침</a></p>`;
+  <h2>내 노래</h2><div id="list"></div><h2>먼저 들어 보기 (고쳐 써도 돼)</h2><div id="demos"></div><button class="big mint" id="hGuide" style="margin-top:10px">📘 내 노래로 음원 내는 법</button><p class="hint" style="text-align:center;margin-top:20px"><a href="privacy.html" style="color:inherit">개인정보 처리방침</a></p>`;
+  $('#hGuide').onclick=guide;
   if($('#proInfo'))$('#proInfo').onclick=()=>pro('프로 기능');
   const list=$('#list'),ss=db.songs.slice().sort((a,b)=>b.at-a.at);
   list.innerHTML=ss.length?ss.map(s=>`<div class="card song">${cover(s)}<button class="go" data-id="${s.id}"><b>${esc(s.title||'제목 없는 노래')}</b><small>${STYLES[s.style].n} · ${s.sections.map(x=>esc(x.name)).join(' ')}</small></button><button class="fit ghost" data-mix="${s.id}" aria-label="리믹스">🔀</button><button class="fit ghost" data-del="${s.id}" aria-label="지우기">🗑</button></div>`).join(''):'<p class="hint">아직 만든 노래가 없어. 위 단추를 눌러 봐.</p>';
@@ -350,9 +412,9 @@ function home(){stop();song=null;$('#bar').hidden=true;
     if(b.dataset.id)open(db.songs.find(s=>s.id===b.dataset.id));
     else if(b.dataset.mix){if(!room())return;audio();const o=db.songs.find(x=>x.id===b.dataset.mix),s=JSON.parse(JSON.stringify(o)),ks=Object.keys(STYLES);delete s.demo;
       s.id=newSong().id;s.style=ks[(ks.indexOf(o.style)+1)%ks.length];s.bpm=STYLES[s.style].bpm;s.title=(o.title||'노래')+' '+STYLES[s.style].n+' 리믹스';db.songs.push(s);open(s);play();toast(STYLES[s.style].n+' 반주로 바꿔 봤어')}
-    else if(b.dataset.del){const s=db.songs.find(x=>x.id===b.dataset.del);if(confirm(`"${s.title||'제목 없는 노래'}" 지울까? 되돌릴 수 없어.`)){db.songs=db.songs.filter(x=>x!==s);store();home()}}};
+    else if(b.dataset.del){const s=db.songs.find(x=>x.id===b.dataset.del);if(confirm(`"${s.title||'제목 없는 노래'}" 지울까? 녹음한 목소리도 같이 지워져. 되돌릴 수 없어.`)){db.songs=db.songs.filter(x=>x!==s);idbDo('readwrite',o=>o.delete(s.id)).catch(()=>{});store();home()}}};
   $('#demos').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();const i=+b.dataset.demo;let s=db.songs.find(x=>x.demo===i);if(!s){if(!room())return;s=DEMOS[i][2]();s.demo=i;db.songs.push(s)}open(s);play()}}
-function open(s){song=s;cur=0;sel=-1;undo=[];store();$('#bar').hidden=false;editor();scrollTo(0,0)}
+function open(s){song=s;cur=0;sel=-1;undo=[];store();$('#bar').hidden=false;editor();scrollTo(0,0);loadVox(s).then(()=>{if(song===s)voxCard()})}
 function quick(){if(!room())return;audio();sheet(`<h3>어떤 노래로 할까?</h3><label class="f">이야기</label><div class="chips" id="qT">${Object.keys(BANK).map((t,i)=>`<button class="chip${i?'':' on'}">${t}</button>`).join('')}</div>
   <label class="f">분위기</label><div class="chips" id="qS">${Object.entries(STYLES).map(([k,v],i)=>`<button class="chip${i?'':' on'}" data-k="${k}">${v.n}</button>`).join('')}</div>
   <div style="height:16px"></div><button class="big yel" id="qGo">만들어 줘</button>`);
@@ -372,6 +434,7 @@ function editor(){const sec=song.sections[cur];fit(sec);
   <div class="roll"><div class="labels"><div class="sp"></div>${LABEL[song.mode].map((l,r)=>`<div class="${r===3||r===10?'t':''}">${l}</div>`).reverse().join('')}</div>
    <div class="scroll"><div class="chords" id="chords"></div><div class="grid" id="grid"></div></div></div>
   <div class="tools"><button id="tS" disabled>짧게</button><button id="tL" disabled>길게</button><button id="tU" disabled>▲</button><button id="tD" disabled>▼</button><button id="tX" disabled>지우기</button><button id="tZ">↩ 취소</button></div>
+  <div class="card" id="vox" style="margin-top:14px"></div>
   <details id="set"${setOpen?' open':''}><summary>곡 설정</summary>
    <label class="f">반주</label><div class="chips" id="sStyle">${Object.entries(STYLES).map(([k,v])=>`<button class="chip${song.style===k?' on':''}" data-k="${k}">${v.n}</button>`).join('')}</div>
    <label class="f">멜로디 악기</label><div class="chips" id="sInst">${Object.entries(INSTS).map(([k,v])=>`<button class="chip${song.inst===k?' on':''}" data-k="${k}">${v}</button>`).join('')}</div>
@@ -379,7 +442,8 @@ function editor(){const sec=song.sections[cur];fit(sec);
    <label class="f">빠르기 <b id="bpmV">${song.bpm}</b></label><input type="range" id="bpm" min="60" max="170" value="${song.bpm}">
    <div class="row"><div><label class="f">높이(조)</label><select id="key">${KEYS.map((k,i)=>`<option value="${i}"${i===song.key?' selected':''}>${k}</option>`).join('')}</select></div>
    <div><label class="f">느낌</label><select id="mode"><option value="maj"${song.mode==='maj'?' selected':''}>밝게 (장조)</option><option value="min"${song.mode==='min'?' selected':''}>슬프게 (단조)</option></select></div></div>
-   <label class="f">켜고 끄기</label><div class="chips" id="sMix">${[['drum','드럼'],['bass','베이스'],['chord','코드']].map(([k,n])=>`<button class="chip${song.mix[k]?' on':''}" data-k="${k}">${n}</button>`).join('')}</div></details>
+   <label class="f">켜고 끄기</label><div class="chips" id="sMix">${[['mel','멜로디 악기'],['vox','내 목소리'],['drum','드럼'],['bass','베이스'],['chord','코드']].map(([k,n])=>`<button class="chip${song.mix[k]!==false?' on':''}" data-k="${k}">${n}</button>`).join('')}</div></details>
+  <div class="row"><button class="yel" id="kit">🚀 발매 꾸러미${db.pro?'':' ⭐'}</button><button id="guide">📘 음원 내는 법</button></div>
   <div class="row"><button class="mint" id="share">🔗 친구에게 보내기</button><button id="copy">📋 가사·코드</button></div>
   <div class="row"><button id="wav">💾 WAV${db.pro?'':' ⭐'}</button><button id="mid">🎼 MIDI${db.pro?'':' ⭐'}</button></div>`;
   grid();
@@ -396,9 +460,10 @@ function editor(){const sec=song.sections[cur];fit(sec);
   $('#tZ').onclick=()=>{if(!undo.length){toast('되돌릴 게 없어');return}stop();const i=db.songs.indexOf(song);song=db.songs[i]=JSON.parse(undo.pop());cur=Math.min(cur,song.sections.length-1);sel=-1;store();editor()};
   $('#set').ontoggle=e=>setOpen=e.target.open;
   const pick=(id,fn)=>$(id).onclick=e=>{if(e.target.matches('.chip')){fn(e.target.dataset.k);store();editor();if(P.on)play(P.only)}};
-  pick('#sStyle',k=>{song.style=k;song.bpm=STYLES[k].bpm});pick('#sInst',k=>{if(k==='real'){if(!pro('진짜 피아노 소리'))return;loadReal(song).catch(()=>{})}song.inst=k});pick('#sMix',k=>song.mix[k]=!song.mix[k]);
+  pick('#sStyle',k=>{song.style=k;song.bpm=STYLES[k].bpm});pick('#sInst',k=>{if(k==='real'){if(!db.pro){previewReal();return}loadReal(song).catch(()=>{})}song.inst=k});pick('#sMix',k=>song.mix[k]=song.mix[k]===false);
   $('#bpm').oninput=e=>{song.bpm=+e.target.value;$('#bpmV').textContent=song.bpm};$('#bpm').onchange=()=>store();$('#wild').onchange=e=>{song.wild=+e.target.value;store()};
   $('#key').onchange=e=>{song.key=+e.target.value;store();editor()};$('#mode').onchange=e=>{song.mode=e.target.value;store();editor()};
+  voxCard();$('#kit').onclick=kit;$('#guide').onclick=guide;
   $('#wav').onclick=exportWav;$('#mid').onclick=exportMidi;$('#share').onclick=shareLink;$('#copy').onclick=copyText}
 let setOpen=false;
 function edit(fn){if(sel<0)return;snap();const sec=song.sections[cur],n=sec.notes[sel];fn(n);tidy(sec);sel=sec.notes.indexOf(n);store();grid()}
