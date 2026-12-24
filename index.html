@@ -80,47 +80,22 @@ input[type=range]{width:100%;accent-color:var(--pink)}
 #toast.show{opacity:1}
 .hint{font-size:14px;color:var(--dim);line-height:1.6}
 /* 첫 화면 */
-#splash{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;overflow:hidden;
-  background:radial-gradient(#ffffff90 2px,transparent 2.5px) 0 0/28px 28px,linear-gradient(#bfe8ff,#ffe3ee 55%,#fff4e6)}
+#splash{position:fixed;inset:0;z-index:20;display:flex;justify-content:center;background:linear-gradient(#9fd0ff,#ffd6ec)}
+#splash .sp{position:relative;height:100%;aspect-ratio:2/3;max-width:100%;background:#cfe0ff url(hero.jpg) center bottom/cover;display:flex;flex-direction:column;align-items:center;padding-top:max(7vh,env(safe-area-inset-top))}
 #splash .rib{background:#fff;border:2px solid var(--ink);border-radius:99px;padding:5px 18px;font-size:16px;box-shadow:0 3px 0 var(--ink)}
-#splash .logo{font-size:min(18vw,88px);line-height:1.05;color:var(--yel);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink);margin:4px 0 0;white-space:nowrap}
-#splash svg{width:min(74vw,46vh,330px);height:auto;animation:bob 2.4s ease-in-out infinite;margin-bottom:-6px}
-#splash .fl{position:absolute;font-size:34px;animation:fl 4s ease-in-out infinite;color:var(--pink);-webkit-text-stroke:1px var(--ink)}
-#splash button{font-size:24px;padding:14px 48px;border-radius:99px}
-#splash small{color:var(--dim);font-size:14px}
-@keyframes bob{50%{transform:translateY(-8px) rotate(-1.5deg)}}
-@keyframes fl{0%,100%{transform:translateY(14px) rotate(-14deg)}50%{transform:translateY(-14px) rotate(14deg)}}
-@media(prefers-reduced-motion:reduce){#splash svg,#splash .fl{animation:none}}
+#splash .logo{font-size:min(18vw,12vh,88px);line-height:1.1;color:var(--yel);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink);margin-top:10px;white-space:nowrap;animation:bob 2.6s ease-in-out infinite}
+#splash button{position:absolute;bottom:max(5vh,env(safe-area-inset-bottom));font-size:24px;padding:14px 48px;border-radius:99px;margin:0}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-1deg)}}
+@media(prefers-reduced-motion:reduce){#splash .logo{animation:none}}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<div id="splash">
-  <span class="fl" style="left:8%;top:14%">♪</span><span class="fl" style="right:9%;top:20%;animation-delay:-1.3s;color:#4fd6ae">♫</span>
-  <span class="fl" style="left:12%;top:58%;animation-delay:-2.1s;color:#ffd23f">♬</span><span class="fl" style="right:10%;top:62%;animation-delay:-.6s">♩</span>
+<div id="splash"><div class="sp">
   <div class="rib">가사만 쓰면 노래가 뚝딱</div>
   <div class="logo">너도 작곡가</div>
-  <svg viewBox="30 44 240 290" aria-label="음표를 든 언니" stroke="#4a3560" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M60 150C50 46 250 46 240 150l6 62c2 22-24 28-34 10H88c-10 18-36 12-34-10z" fill="#ffd866"/>
-    <path d="M78 334c0-64 30-88 72-88s72 24 72 88z" fill="#ff8fb1"/>
-    <path d="M128 250c8 14 36 14 44 0" fill="none" stroke="#fff" stroke-width="5"/>
-    <rect x="136" y="204" width="28" height="48" rx="12" fill="#ffe3d0"/>
-    <ellipse cx="150" cy="150" rx="65" ry="67" fill="#ffe3d0"/>
-    <path d="M150 80c-42-10-80 22-73 82 12-32 36-56 73-82z" fill="#ffd866"/>
-    <path d="M150 80c42-10 80 22 73 82-12-32-36-56-73-82z" fill="#ffd866"/>
-    <path d="M106 152q14-12 28 0" fill="none" stroke-width="5"/>
-    <ellipse cx="180" cy="151" rx="10" ry="12" fill="#4a3560"/><circle cx="184" cy="146" r="3.5" fill="#fff" stroke="none"/>
-    <path d="M104 132q14-8 28-3M168 129q14-5 28 3" fill="none" stroke-width="3"/>
-    <ellipse cx="104" cy="174" rx="13" ry="8" fill="#ff9fb8" stroke="none" opacity=".7"/><ellipse cx="197" cy="174" rx="13" ry="8" fill="#ff9fb8" stroke="none" opacity=".7"/>
-    <path d="M134 180q16 16 32 0z" fill="#ff7fa3"/>
-    <path d="M86 118l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#fff" stroke-width="2.5"/>
-    <g fill="#4fd6ae"><path d="M163 240c28 2 44 16 44 40-10-14-24-19-44-17z"/><rect x="153" y="236" width="12" height="58" rx="5"/><ellipse cx="134" cy="294" rx="32" ry="23" transform="rotate(-18 134 294)"/></g>
-    <path d="M118 288q10-10 22-6" fill="none" stroke="#fff" stroke-width="5"/>
-    <circle cx="92" cy="304" r="17" fill="#ffe3d0"/><circle cx="206" cy="300" r="17" fill="#ffe3d0"/>
-  </svg>
   <button class="yel" id="go">시작하기 ▶</button>
-  <small>사랑 · 이별 · 응원 · 여행 · 겨울 · 우정</small>
-</div>
+</div></div>
 <div id="bar" hidden><div class="in"><div id="kara"></div><div class="row">
   <button class="yel" id="bAll">▶ 처음부터</button><button id="bSec">▶ 이 구간</button><button class="pink fit" id="bStop">■</button></div></div></div>
 <div id="sheet"><div class="box" id="box"></div></div>
