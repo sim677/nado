@@ -141,13 +141,14 @@ function tidy(sec){const a=sorted(sec),end=sec.bars*8;
   for(let i=0;i<a.length;i++){const nx=i+1<a.length?a[i+1].s:end;a[i].l=clamp(a[i].l,1,Math.max(1,nx-a[i].s))}sec.notes=a}
 
 // ================= 작곡 =================
-function compose(song,si,seed){
+function compose(song,si,seed,only){
   const sec=song.sections[si],lay=layout(sec);if(!lay.count)return false;
   const rng=mulberry(seed),wild=(song.wild??30)/100,chorus=/후렴/.test(sec.name),sync=song.style==='dance'||song.style==='rock';
-  sec.bars=Math.ceil(lay.total/8);
-  const pool=PROG[song.mode][chorus?'c':'v'],pg=pool[Math.floor(rng()*pool.length)];
-  sec.chords=Array.from({length:sec.bars},(_,b)=>pg[b%4]);
-  sec.chords[sec.bars-1]=1;if(song.mode==='maj'&&sec.bars>=4)sec.chords[sec.bars-2]=5;
+  if(only==null){sec.bars=Math.ceil(lay.total/8);
+    const pool=PROG[song.mode][chorus?'c':'v'],pg=pool[Math.floor(rng()*pool.length)];
+    sec.chords=Array.from({length:sec.bars},(_,b)=>pg[b%4]);
+    sec.chords[sec.bars-1]=1;if(song.mode==='maj'&&sec.bars>=4)sec.chords[sec.bars-2]=5}
+  else fit(sec);                                                     // 한 줄만 다시 쓸 때는 코드와 다른 줄을 그대로 둔다
   const chordAt=s=>sec.chords[Math.min(sec.bars-1,Math.floor(s/8))];
   const lo=chorus?2:0,hi=chorus?11:9,center=chorus?7:5,L=lay.lines.length,peak=Math.min(L-1,Math.round((L-1)*.67));
   const near=(r,ok)=>{for(let d=0;d<8;d++)for(const x of(rng()<.5?[r+d,r-d]:[r-d,r+d]))if(x>=lo&&x<=hi&&ok(x))return x;return clamp(r,lo,hi)};
@@ -172,7 +173,8 @@ function compose(song,si,seed){
     else last=near(p[n-1],x=>isChordTone(x,ch)&&(li%2||mod7(x-TONIC)!==0));
     p[n-1]=last;if(n>2&&(Math.abs(p[n-2]-last)>2||p[n-2]===last))p[n-2]=clamp(last+(rng()<.6?1:-1),lo,hi);
     for(let j=0;j<n;j++)notes.push({s:ln.start+on[j],r:p[j],l:j<n-1?Math.min(on[j+1]-on[j],4):clamp(S-on[j]-1,1,6)})});
-  sec.notes=notes;return true}
+  if(only!=null){const ln=lay.lines[only];if(!ln)return false;const a=ln.start,b=a+ln.steps;sec.notes=sec.notes.filter(n=>n.s<a||n.s>=b).concat(notes.filter(n=>n.s>=a&&n.s<b))}
+  else sec.notes=notes;return true}
 
 // ================= 소리 =================
 let ac,nbufs=new WeakMap();
@@ -316,7 +318,7 @@ function wav(buf){const n=buf.length,ch=buf.numberOfChannels,v=new DataView(new 
   return new Blob([v],{type:'audio/wav'})}
 function saveFile(b,ext){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=(song.title||'내 노래')+ext;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 const hasNotes=()=>song.sections.some(s=>s.notes.length)||(toast('먼저 멜로디를 만들어 줘'),false);
-async function exportWav(){if(!hasNotes()||!pro('WAV 파일로 저장'))return;toast('노래 굽는 중…');saveFile(wav(await renderSong(song)),'.wav');toast('WAV 파일로 저장했어')}
+async function exportWav(){if(!hasNotes())return;toast('노래 굽는 중…');saveFile(wav(await renderSong(song)),'.wav');toast('WAV 파일로 저장했어')}
 // MIDI: 멜로디·코드·베이스·드럼 네 줄로 나눠 담는다 (다른 작곡 프로그램에서 열 수 있다)
 function midiFile(s){const d=build(s),tk=x=>Math.round(x/d.sd*240),DR={kick:36,snare:38,hat:42},T={mel:[0,[]],ch:[1,[]],bass:[2,[]],dr:[9,[]]};
   for(const e of d.ev){const k=DR[e.k]?'dr':e.k,[c,a]=T[k],m=DR[e.k]||e.m,on=tk(e.t);a.push([on,0x90|c,m,k==='mel'?104:72],[Math.max(on+30,tk(e.t+e.d)),0x80|c,m,0])}
@@ -361,9 +363,17 @@ function store(){if(song)song.at=Date.now();try{localStorage.setItem(KEY,JSON.st
 const FREE_SONGS=5;
 function pro(what){if(db.pro)return true;
   sheet(`<h3>⭐ 프로에서 열리는 기능이야</h3><p style="margin:0 0 12px">"${esc(what)}"은(는) 프로에서 쓸 수 있어.</p>
-  <div class="card" style="line-height:2">🚀 발매 꾸러미 (음원·표지·발매 정보)<br>💾 WAV·MIDI 파일로 저장<br>🎹 진짜 피아노 소리<br>📚 노래 무제한 보관 (무료는 ${FREE_SONGS}곡)</div>
-  <button class="big yel" id="buy">⭐ 프로 열기</button><p class="hint">작사·작곡·반주·목소리 녹음·친구에게 보내기는 계속 무료야. 결제는 플레이 스토어 앱이 나오면 열려.</p>`);
-  $('#buy').onclick=()=>toast('아직 준비 중이야. 조금만 기다려 줘');return false}
+  <div class="card" style="line-height:2">🚀 발매 꾸러미 (음원·표지·발매 정보)<br>🎼 MIDI 파일로 저장<br>🎹 진짜 피아노 소리<br>📚 노래 무제한 보관 (무료는 ${FREE_SONGS}곡)</div>
+  <button class="big yel" id="buy">⭐ 프로 열기</button><p class="hint">작사·작곡·목소리 녹음·WAV 저장·친구에게 보내기는 계속 무료야. 프로는 한 번만 결제하고, 결제한 기기에서 쓸 수 있어.</p>`);
+  $('#buy').onclick=buy;billing().then(s=>s&&s.getDetails([SKU])).then(d=>{if(d&&d[0]&&$('#buy'))$('#buy').textContent='⭐ 프로 열기 · '+new Intl.NumberFormat('ko-KR',{style:'currency',currency:d[0].price.currency}).format(d[0].price.value)+' (한 번만 결제)'}).catch(()=>{});return false}
+const SKU='pro_unlock';let dg=null;
+async function billing(){if(dg!==null)return dg;dg=false;if('getDigitalGoodsService'in window){try{dg=await window.getDigitalGoodsService('https://play.google.com/billing')}catch(e){dg=false}}return dg}
+// 서버가 없어서, 산 것을 바로 '사용 처리'해 구글에 받았다고 알리고 프로는 이 기기에 적어 둔다.
+async function grant(token,svc){db.pro=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}try{await svc.consume(token)}catch(e){}}
+async function restore(){const svc=await billing();if(!svc)return;try{for(const p of await svc.listPurchases())if(p.itemId===SKU){await grant(p.purchaseToken,svc);if(!song)home()}}catch(e){}}
+async function buy(){const svc=await billing();if(!svc){toast('결제는 플레이 스토어에서 받은 앱에서만 돼. 아직 준비 중이야');return}
+  try{const res=await new PaymentRequest([{supportedMethods:'https://play.google.com/billing',data:{sku:SKU}}],{total:{label:'Total',amount:{currency:'KRW',value:'0'}}}).show();
+    await grant(res.details.purchaseToken,svc);await res.complete('success');closeSheet();toast('⭐ 프로가 열렸어! 고마워');if(song)editor();else home()}catch(e){toast('결제가 끝나지 않았어')}}
 const room=()=>db.pro||db.songs.length<FREE_SONGS||pro('노래 '+(FREE_SONGS+1)+'곡 넘게 보관하기');
 const COVER={ballad:'🌙',dance:'🪩',kids:'🎈',rock:'🎸',trot:'🎤'};
 function cover(s){let n=0;for(const c of s.id||s.title)n=n*31+c.charCodeAt(0)>>>0;const a=n%360;return `<span class="ico" style="background:linear-gradient(135deg,hsl(${a} 95% 82%),hsl(${(a+70)%360} 95% 76%))">${COVER[s.style]||'🎵'}</span>`}
@@ -435,6 +445,7 @@ function editor(){const sec=song.sections[cur];fit(sec);
    <div class="scroll"><div class="chords" id="chords"></div><div class="grid" id="grid"></div></div></div>
   <div class="tools"><button id="tS" disabled>짧게</button><button id="tL" disabled>길게</button><button id="tU" disabled>▲</button><button id="tD" disabled>▼</button><button id="tX" disabled>지우기</button><button id="tZ">↩ 취소</button></div>
   <div class="card" id="vox" style="margin-top:14px"></div>
+  <div class="tools" style="margin-top:6px"><button id="tR" disabled>🎲 고른 음표가 있는 줄만 다시 작곡</button></div>
   <details id="set"${setOpen?' open':''}><summary>곡 설정</summary>
    <label class="f">반주</label><div class="chips" id="sStyle">${Object.entries(STYLES).map(([k,v])=>`<button class="chip${song.style===k?' on':''}" data-k="${k}">${v.n}</button>`).join('')}</div>
    <label class="f">멜로디 악기</label><div class="chips" id="sInst">${Object.entries(INSTS).map(([k,v])=>`<button class="chip${song.inst===k?' on':''}" data-k="${k}">${v}</button>`).join('')}</div>
@@ -445,7 +456,7 @@ function editor(){const sec=song.sections[cur];fit(sec);
    <label class="f">켜고 끄기</label><div class="chips" id="sMix">${[['mel','멜로디 악기'],['vox','내 목소리'],['drum','드럼'],['bass','베이스'],['chord','코드']].map(([k,n])=>`<button class="chip${song.mix[k]!==false?' on':''}" data-k="${k}">${n}</button>`).join('')}</div></details>
   <div class="row"><button class="yel" id="kit">🚀 발매 꾸러미${db.pro?'':' ⭐'}</button><button id="guide">📘 음원 내는 법</button></div>
   <div class="row"><button class="mint" id="share">🔗 친구에게 보내기</button><button id="copy">📋 가사·코드</button></div>
-  <div class="row"><button id="wav">💾 WAV${db.pro?'':' ⭐'}</button><button id="mid">🎼 MIDI${db.pro?'':' ⭐'}</button></div>`;
+  <div class="row"><button id="wav">💾 WAV로 저장</button><button id="mid">🎼 MIDI${db.pro?'':' ⭐'}</button></div>`;
   grid();
   $('#back').onclick=()=>{store();home()};
   $('#title').oninput=e=>{song.title=e.target.value;store()};
@@ -457,6 +468,8 @@ function editor(){const sec=song.sections[cur];fit(sec);
   $('#tS').onclick=()=>edit(n=>n.l=Math.max(1,n.l-1));$('#tL').onclick=()=>edit(n=>n.l++);
   $('#tU').onclick=()=>edit(n=>{n.r=Math.min(ROWS-1,n.r+1);blip(n.r)});$('#tD').onclick=()=>edit(n=>{n.r=Math.max(0,n.r-1);blip(n.r)});
   $('#tX').onclick=()=>{snap();sec.notes.splice(sel,1);sel=-1;store();grid()};
+  $('#tR').onclick=()=>{const s=sec.notes[sel].s,li=layout(sec).lines.findIndex(l=>s>=l.start&&s<l.start+l.steps);if(li<0){toast('가사가 붙은 줄의 음표를 골라 줘');return}
+    snap();compose(song,cur,Math.floor(Math.random()*1e9),li);sel=-1;store();grid();P.only=cur;play(cur);toast((li+1)+'번째 줄만 새로 썼어')};
   $('#tZ').onclick=()=>{if(!undo.length){toast('되돌릴 게 없어');return}stop();const i=db.songs.indexOf(song);song=db.songs[i]=JSON.parse(undo.pop());cur=Math.min(cur,song.sections.length-1);sel=-1;store();editor()};
   $('#set').ontoggle=e=>setOpen=e.target.open;
   const pick=(id,fn)=>$(id).onclick=e=>{if(e.target.matches('.chip')){fn(e.target.dataset.k);store();editor();if(P.on)play(P.only)}};
@@ -480,7 +493,7 @@ function grid(){const sec=song.sections[cur],lay=layout(sec),g=$('#grid'),W=sec.
     const nn={s,r,l:1};sec.notes.push(nn);tidy(sec);sel=sec.notes.indexOf(nn);blip(r);store();grid()};
   $('#chords').onclick=e=>{const b=e.target.closest('button');if(!b)return;snap();const i=+b.dataset.b;sec.chords[i]=sec.chords[i]%6+1;store();grid();
     const ctx=audio();if(ctx){const ev=[];backing({...song,style:'rock',mix:{chord:true}},sec.chords[i],0,.08,ev);const o=master(ctx);ev.forEach(x=>voice(ctx,o,x,ctx.currentTime+.01))}};
-  for(const id of['#tS','#tL','#tU','#tD','#tX'])$(id).disabled=sel<0;
+  for(const id of['#tS','#tL','#tU','#tD','#tX','#tR'])$(id).disabled=sel<0;
   const c=$('#count'),d=lay.count-sec.notes.length;
   c.className='count '+(!lay.count?'':!d?'ok':'bad');
   c.textContent=!lay.count?(sec.notes.length?`음표 ${sec.notes.length}개가 가사를 기다려. 가사를 쓰면 음표에 한 글자씩 붙어 · ${sec.bars}마디`:''):`글자 ${lay.count} · 음표 ${sec.notes.length}`+(d>0?` — 음표가 ${d}개 모자라`:d<0?` — 음표가 ${-d}개 남아`:' — 딱 맞아 ✓')+` · ${sec.bars}마디`}
@@ -505,7 +518,14 @@ function copyText(){const t=(song.title||'제목 없는 노래')+`  (${KEYS[song
 $('#bAll').onclick=()=>{audio();P.only=null;play()};$('#bSec').onclick=()=>{audio();P.only=cur;play(cur)};$('#bStop').onclick=stop;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 if($('#go'))$('#go').onclick=()=>{const ctx=audio();if(ctx)[60,64,67,72].forEach((m,i)=>voice(ctx,master(ctx),{k:'mel',m,d:.22},ctx.currentTime+.02+i*.11,'box'));$('#splash').remove()};
-home();
+home();restore();
+let exiting=false;history.pushState({n:1},'');
+addEventListener('popstate',()=>{if(exiting)return;history.pushState({n:1},'');
+  if($('#sheet').classList.contains('show')){closeSheet();return}
+  if(song){store();home();return}
+  sheet(`<h3>앱에서 나갈까?</h3><p class="hint">만든 노래는 자동으로 저장돼 있어.</p><div class="row"><button class="yel" id="xNo">계속 만들기</button><button id="xYes">나가기</button></div>`);
+  $('#xNo').onclick=closeSheet;
+  $('#xYes').onclick=()=>{exiting=true;closeSheet();history.go(-2);setTimeout(()=>{history.back();window.close();toast('뒤로 한 번 더 누르면 나가져');setTimeout(()=>{exiting=false;history.pushState({n:1},'')},2500)},350)}});
 {const got=fromHash();if(got){db.songs.push(got);$('#splash').remove();open(got);toast('친구가 보낸 노래야. ▶ 처음부터를 눌러 봐')}}
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
