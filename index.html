@@ -31,6 +31,8 @@ button.yel{background:var(--yel)}button.pink{background:var(--pink)}button.mint{
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.fit{flex:0 0 auto}
 .card{background:var(--card);border:2px solid var(--ink);border-radius:20px;padding:12px 14px;margin:0 0 12px;box-shadow:0 5px 0 var(--line)}
 .song{display:flex;align-items:center;gap:10px}.song b{display:block;font-size:19px}.song small{color:var(--dim)}
+.song img.ico{flex:0 0 58px;height:58px;width:58px;object-fit:cover;padding:0}
+.pic{width:100%;aspect-ratio:1;object-fit:cover;border-radius:13px;display:block;margin-bottom:4px}.mini{width:30px;height:30px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;border:2px solid var(--ink)}
 .song .ico{flex:0 0 44px;height:44px;border-radius:14px;border:2px solid var(--ink);display:grid;place-items:center;font-size:22px;background:var(--yel)}
 .song .go{flex:1;text-align:left;background:none;padding:2px 0;border:0;border-radius:6px;box-shadow:none;margin:0}
 .song .go:active{transform:none;box-shadow:none;opacity:.6}
@@ -291,11 +293,11 @@ async function record(){if(P.rec)return;stop();const ctx=audio();
     if(song===my)voxCard()};
   await prep(build(song),song.inst);rec.start()}
 const IEMO={piano:'🎹',guitar:'🪕',lead:'🎸',koto:'🎐',organ:'⛪',box:'🎁',flute:'🪈',marimba:'🎶',synth:'🎛️',violin:'🎻',cello:'🎻',sax:'🎷',trumpet:'🎺',accordion:'🪗'},SEMO={ballad:'🌙',dance:'🪩',kids:'🧸',rock:'🤘',trot:'🎤'};
-const big='style="flex:none;width:calc(33.3% - 6px);padding:12px 2px;font-size:15px;line-height:1.5"';
-function instSheet(){sheet(`<h3>🎹 멜로디 악기 고르기</h3><p class="hint">누르면 그 악기 소리가 나. ⭐는 프로 악기라 10초만 들려줘.</p><div class="chips" id="iGrid" style="gap:9px;margin:12px 0">${Object.entries(INSTS).map(([k,v])=>`<button ${big} class="chip${song.inst===k?' on':''}" data-k="${k}"><span style="font-size:26px">${IEMO[k]}</span><br>${v}${PRO_INST[k]&&!db.pro?' ⭐':''}</button>`).join('')}</div><button class="yel" id="iOk">다 골랐어</button>`);
+const big='style="flex:none;width:calc(33.3% - 6px);padding:5px 5px 8px;font-size:14px;line-height:1.3;border-radius:18px"';
+function instSheet(){sheet(`<h3>🎹 멜로디 악기 고르기</h3><p class="hint">누르면 그 악기 소리가 나. ⭐는 프로 악기라 10초만 들려줘.</p><div class="chips" id="iGrid" style="gap:9px;margin:12px 0">${Object.entries(INSTS).map(([k,v])=>`<button ${big} class="chip${song.inst===k?' on':''}" data-k="${k}"><img class="pic" alt="" src="art/${k}.jpg">${v}${PRO_INST[k]&&!db.pro?' ⭐':''}</button>`).join('')}</div><button class="yel" id="iOk">다 골랐어</button>`);
   $('#iOk').onclick=closeSheet;$('#iGrid').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;if(PRO_INST[k]&&!db.pro){closeSheet();previewPro(k);return}
     song.inst=k;store();const on=P.on,o=P.only;editor();instSheet();if(on)play(o);else taste(k)}}
-function styleSheet(){sheet(`<h3>🥁 반주 고르기</h3><p class="hint">드럼·베이스·기타가 분위기에 맞게 바뀌어. 빠르기도 같이 바뀌어.</p><div class="chips" id="yGrid" style="gap:9px;margin:12px 0">${Object.entries(STYLES).map(([k,v])=>`<button ${big} class="chip${song.style===k?' on':''}" data-k="${k}"><span style="font-size:26px">${SEMO[k]}</span><br>${v.n}</button>`).join('')}</div><button class="yel" id="yOk">다 골랐어</button>`);
+function styleSheet(){sheet(`<h3>🥁 반주 고르기</h3><p class="hint">드럼·베이스·기타가 분위기에 맞게 바뀌어. 빠르기도 같이 바뀌어.</p><div class="chips" id="yGrid" style="gap:9px;margin:12px 0">${Object.entries(STYLES).map(([k,v])=>`<button ${big} class="chip${song.style===k?' on':''}" data-k="${k}"><img class="pic" alt="" src="art/${k}.jpg">${v.n}</button>`).join('')}</div><button class="yel" id="yOk">다 골랐어</button>`);
   $('#yOk').onclick=closeSheet;$('#yGrid').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;song.style=k;song.bpm=STYLES[k].bpm;store();editor();styleSheet();if(hasNotes()){P.only=cur;play(cur)}}}
 // 악기를 고르면 세 음을 들려준다
 async function taste(k){const ctx=audio();if(!ctx)return;const my=song,ms=MELSET[k],rows=[3,5,7],need=rows.map(x=>midiOf(song,x)+(MELOCT[k]||0));
@@ -485,7 +487,7 @@ function home(){stop();song=null;$('#bar').hidden=true;
   if($('#proInfo'))$('#proInfo').onclick=()=>pro('프로 기능');
   const list=$('#list'),ss=db.songs.slice().sort((a,b)=>b.at-a.at);
   list.innerHTML=ss.length?ss.map(s=>`<div class="card song">${cover(s)}<button class="go" data-id="${s.id}"><b>${esc(s.title||'제목 없는 노래')}</b><small>${STYLES[s.style].n} · ${s.sections.map(x=>esc(x.name)).join(' ')}</small></button><button class="fit ghost" data-mix="${s.id}" aria-label="리믹스">🔀</button><button class="fit ghost" data-del="${s.id}" aria-label="지우기">🗑</button></div>`).join(''):'<p class="hint">아직 만든 노래가 없어. 위 단추를 눌러 봐.</p>';
-  $('#demos').innerHTML=DEMOS.map((d,i)=>`<div class="card song"><span class="ico">🎧</span><button class="go" data-demo="${i}"><b>${d[0]}</b><small>${d[1]}</small></button></div>`).join('');
+  $('#demos').innerHTML=DEMOS.map((d,i)=>`<div class="card song"><img class="ico" alt="" loading="lazy" src="art/${Object.keys(INSTS).find(k=>d[1].includes(INSTS[k]))||"piano"}.jpg"><button class="go" data-demo="${i}"><b>${d[0]}</b><small>${d[1]}</small></button></div>`).join('');
   $('#quick').onclick=quick;$('#blank').onclick=()=>{if(!room())return;const s=newSong();db.songs.push(s);open(s)};
   list.onclick=e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.id)open(db.songs.find(s=>s.id===b.dataset.id));
@@ -507,7 +509,7 @@ function editor(){const sec=song.sections[cur];fit(sec);
   {const ms=MELSET[song.inst];if(ms&&ac){const need=[];for(let i=0;i<ROWS;i++)need.push(midiOf(song,i)+(MELOCT[song.inst]||0));loadSet(ms,need).catch(()=>{})}}
   app.innerHTML=`<div class="row"><button class="fit ghost" id="back">←</button><input class="title" id="title" type="text" placeholder="노래 제목" maxlength="30" value="${esc(song.title)}"></div>
   <div class="tabs" id="tabs">${song.sections.map((s,i)=>`<button class="chip${i===cur?' on':''}" data-i="${i}">${esc(s.name)}</button>`).join('')}<button class="chip" id="addSec">＋ 구간</button><button class="chip" id="secMenu">⋯</button></div>
-  <div class="row" style="margin-top:10px"><button id="instBtn">${IEMO[song.inst]} 악기: ${INSTS[song.inst]}</button><button id="styleBtn">🥁 반주: ${STYLES[song.style].n}</button></div>
+  <div class="row" style="margin-top:10px"><button id="instBtn"><img class="mini" alt="" src="art/${song.inst}.jpg">${INSTS[song.inst]}</button><button id="styleBtn"><img class="mini" alt="" src="art/${song.style}.jpg">${STYLES[song.style].n} 반주</button></div>
   <label class="f">가사 — 한 줄이 한 소절이야</label><textarea id="lyr" placeholder="여기에 가사를 써 봐&#10;한 줄에 7~11글자가 부르기 좋아" spellcheck="false">${esc(sec.lyrics)}</textarea>
   <div class="count" id="count"></div>
   <div class="row"><button class="yel" id="comp">✨ 작곡해 줘</button><button id="write">✍️ 가사 써 줘</button></div>
