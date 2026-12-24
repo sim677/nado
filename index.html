@@ -419,6 +419,11 @@ const jong=w=>{const c=w.charCodeAt(w.length-1);return c>=44032&&c<=55203?(c-440
 function freeBank(w){w=w.trim().slice(0,12);return{v:[[w+' 그 한마디 떠올리면','가슴 한쪽이 먼저 뛰어','아무도 모르게 적어 둔','내 마음을 이제 노래해'],['오늘도 나는 '+jo(w,'을','를')+' 생각해','걷다가도 문득 멈춰 서서','바람결에 실어 보낸 말이','언젠가 그곳에 닿기를'],['누가 물으면 '+jo(w,'이라','라')+' 답해','내 하루를 채운 이름이라','지워지지 않는 글씨처럼','가슴 깊이 새겨 두었어']],
   c:[[w+' '+w+' 불러 본다','목이 메도 다시 한 번','이 노래가 끝나기 전에','내 마음이 전해지도록'],['잊지 않을게 '+jo(w,'을','를'),'시간이 흘러 희미해져도','노래가 되어 남을 테니','오래오래 불러 줄게'],[jo(w,'이','가')+' 있어 내가 있어','흔들려도 다시 일어나','오늘 밤도 너를 향해','목소리 높여 노래할게']]}}
 const bankOf=th=>BANK[th]||freeBank(th),topicOf=txt=>txt.trim()?(themeOf(txt)||txt.trim()):null;
+// AI 작사 서버 주소. 비어 있으면 가사 은행만 쓴다
+const AI_URL=localStorage.nadoAi||'';
+async function aiLyrics(topic,style,secs){if(!AI_URL||!topic||!navigator.onLine)return null;try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),45000);
+  const r=await fetch(AI_URL+'/lyrics',{method:'POST',headers:{'content-type':'application/json'},signal:c.signal,body:JSON.stringify({topic,style:STYLES[style].n,pro:!!db.pro,sections:secs.map(x=>({name:x.name,chorus:/후렴/.test(x.name)}))})});clearTimeout(tm);
+  const j=await r.json();if(r.status===429){toast(j.msg||'오늘 AI 가사는 다 썼어');return null}if(!r.ok||!j.sections||j.sections.length!==secs.length)return null;return j}catch(e){return null}}
 function lyricFor(theme,sec,i){const kind=/후렴/.test(sec.name)?'c':'v',a=bankOf(theme)[kind];let t=a[i%a.length].join('\n');
   if(t===sec.lyrics)t=a[(i+1)%a.length].join('\n');return t}
 
@@ -531,14 +536,15 @@ function home(){stop();song=null;$('#bar').hidden=true;
     else if(b.dataset.del){const s=db.songs.find(x=>x.id===b.dataset.del);if(confirm(`"${s.title||'제목 없는 노래'}" 지울까? 녹음한 목소리도 같이 지워져. 되돌릴 수 없어.`)){db.songs=db.songs.filter(x=>x!==s);idbDo('readwrite',o=>o.delete(s.id)).catch(()=>{});store();home()}}};
   $('#demos').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();const i=+b.dataset.demo;let s=db.songs.find(x=>x.demo===i);if(!s){s=DEMOS[i][2]();s.demo=i;db.songs.push(s)}open(s);play()}}
 function open(s){if(!INSTS[s.inst])s.inst='piano';song=s;cur=0;sel=-1;undo=[];store();$('#bar').hidden=false;editor();scrollTo(0,0);loadVox(s).then(()=>{if(song===s)voxCard()})}
-function quick(){if(!room())return;audio();sheet(`<h3>어떤 노래로 할까?</h3><label class="f">주제 — 아무 말이나 적어도 돼</label><input type="text" id="qW" maxlength="20" placeholder="예: 독립운동, 슬픈 사랑, 우리 강아지" autocomplete="off"><label class="f">또는 골라 봐</label><div class="chips" id="qT">${Object.keys(BANK).map((t,i)=>`<button class="chip${i?'':' on'}">${t}</button>`).join('')}</div>
+function quick(){if(!room())return;audio();sheet(`<h3>어떤 노래로 할까?</h3><label class="f">주제 — 아무 말이나 적어도 돼</label><input type="text" id="qW" maxlength="80" placeholder="예: 독립운동, 슬픈 사랑, 우리 강아지" autocomplete="off"><label class="f">또는 골라 봐</label><div class="chips" id="qT">${Object.keys(BANK).map((t,i)=>`<button class="chip${i?'':' on'}">${t}</button>`).join('')}</div>
   <label class="f">분위기</label><div class="chips" id="qS">${Object.entries(STYLES).map(([k,v],i)=>`<button class="chip${i?'':' on'}" data-k="${k}">${v.n}</button>`).join('')}</div>
   <div style="height:16px"></div><button class="big yel" id="qGo">만들어 줘</button>`);
   for(const id of['#qT','#qS'])$(id).onclick=e=>{if(e.target.matches('.chip')){$(id).querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));e.target.classList.add('on')}};
   $('#qW').oninput=()=>{const m=themeOf($('#qW').value);$('#qT').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',m?c.textContent===m:false));if(!m&&!$('#qW').value.trim())$('#qT .chip').classList.add('on')};
-  $('#qGo').onclick=()=>{const tx=$('#qW').value.trim(),on=$('#qT .on'),th=topicOf(tx)||(on?on.textContent:'사랑'),st=$('#qS .on').dataset.k,s=newSong(),r=Math.floor(Math.random()*1e6);
-    Object.assign(s,{title:(tx||th)+' 노래',style:st,bpm:STYLES[st].bpm,mode:SADT[th]?'min':'maj',key:SADT[th]?9:[0,5,7,2][r%4],inst:st==='ballad'?'piano':st==='kids'?'box':st==='trot'?'synth':'piano'});
-    s.sections.forEach((sec,i)=>{sec.lyrics=lyricFor(th,sec,r);compose(s,i,r+i*99)});db.songs.push(s);closeSheet();open(s);play()}}
+  $('#qGo').onclick=async()=>{if($('#qGo').disabled)return;const tx=$('#qW').value.trim(),on=$('#qT .on'),th=topicOf(tx)||(on?on.textContent:'사랑'),st=$('#qS .on').dataset.k,s=newSong(),r=Math.floor(Math.random()*1e6);
+    Object.assign(s,{title:(tx.slice(0,12)||th)+' 노래',style:st,bpm:STYLES[st].bpm,mode:SADT[th]?'min':'maj',key:SADT[th]?9:[0,5,7,2][r%4],inst:st==='ballad'?'piano':st==='kids'?'box':st==='trot'?'synth':'piano'});
+    let ai=null;if(AI_URL&&tx){$('#qGo').disabled=true;$('#qGo').textContent='✍️ 가사 쓰는 중…';ai=await aiLyrics(tx,st,s.sections);if(!$('#qGo'))return}
+    if(ai&&ai.title)s.title=ai.title;s.sections.forEach((sec,i)=>{sec.lyrics=ai?ai.sections[i].lines.join('\n'):lyricFor(th,sec,r);compose(s,i,r+i*99)});db.songs.push(s);closeSheet();open(s);play();if(AI_URL&&tx&&!ai)toast('AI가 못 써서 준비된 가사로 만들었어')}}
 
 // ================= 편집 화면 =================
 function editor(){const sec=song.sections[cur];fit(sec);
@@ -617,8 +623,8 @@ function secMenu(){const sec=song.sections[cur];sheet(`<h3>"${esc(sec.name)}" �
   $('#mL').onclick=()=>mv(-1);$('#mR').onclick=()=>mv(1);
   $('#mC').onclick=()=>{snap();sec.notes=[];sel=-1;store();closeSheet();editor();toast('비웠어. 되돌리기로 살릴 수 있어')};
   $('#mD').onclick=()=>{if(song.sections.length<2){toast('구간은 하나는 있어야 해');return}snap();stop();song.sections.splice(cur,1);cur=Math.max(0,cur-1);sel=-1;store();closeSheet();editor();toast('지웠어. 되돌리기로 살릴 수 있어')}}
-function writeSheet(){const sec=song.sections[cur];sheet(`<h3>어떤 이야기를 쓸까?</h3><div style="display:flex;gap:8px"><input type="text" id="wW" maxlength="20" placeholder="주제를 적어 봐 (예: 독립운동)" autocomplete="off" style="flex:1;min-width:0"><button class="chip on" id="wGo" data-go="1">써 줘</button></div><div style="height:10px"></div><div class="chips">${Object.keys(BANK).map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('')}</div><p class="hint">"${esc(sec.name)}" 가사를 써 줄게. 주제를 적으면 거기 맞춰 쓰고, 맞는 이야기가 없으면 그 말을 넣어서 써. 또 누르면 다른 가사가 나와.</p>`);
-  $('#box').onclick=e=>{const d=e.target.dataset||{},t=d.go?topicOf($('#wW').value):d.t;if(d.go&&!t){toast('주제를 먼저 적어 줘');return}if(!t)return;snap();sec.lyrics=lyricFor(t,sec,Math.floor(Math.random()*8));
+function writeSheet(){const sec=song.sections[cur];sheet(`<h3>어떤 이야기를 쓸까?</h3><div style="display:flex;gap:8px"><input type="text" id="wW" maxlength="80" placeholder="주제를 적어 봐 (예: 독립운동)" autocomplete="off" style="flex:1;min-width:0"><button class="chip on" id="wGo" data-go="1">써 줘</button></div><div style="height:10px"></div><div class="chips">${Object.keys(BANK).map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('')}</div><p class="hint">"${esc(sec.name)}" 가사를 써 줄게. 주제를 적으면 거기 맞춰 쓰고, 맞는 이야기가 없으면 그 말을 넣어서 써. 또 누르면 다른 가사가 나와.</p>`);
+  $('#box').onclick=async e=>{const d=e.target.dataset||{},t=d.go?topicOf($('#wW').value):d.t;if(d.go&&!t){toast('주제를 먼저 적어 줘');return}if(!t)return;let L=null;if(d.go&&AI_URL){const tx=$('#wW').value.trim(),my=song;$('#wGo').textContent='쓰는 중…';const ai=await aiLyrics(tx,song.style,[sec]);if(song!==my||!$('#wGo'))return;L=ai&&ai.sections[0].lines.join('\n')}snap();sec.lyrics=L||lyricFor(t,sec,Math.floor(Math.random()*8));
     const had=sec.notes.length;if(!had)compose(song,cur,Math.floor(Math.random()*1e9));store();$('#box').onclick=null;closeSheet();editor();toast(had?'가사를 바꿨어':'가사 쓰고 멜로디도 붙였어')}}
 function copyText(){const t=(song.title||'제목 없는 노래')+`  (${KEYS[song.key]}${song.mode==='min'?'m':''}, ♩=${song.bpm})\n\n`+song.sections.map(s=>`[${s.name}]\n${s.chords.map(c=>chordName(song,c)).join(' | ')}\n${s.lyrics}`).join('\n\n');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('복사했어'),()=>{sheet(`<h3>가사·코드</h3><textarea rows="12" readonly>${esc(t)}</textarea>`)})}
