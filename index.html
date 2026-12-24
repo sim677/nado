@@ -120,7 +120,7 @@ const QUAL={maj:['','m','m','','','m','dim'],min:['m','dim','','m','m','','']};
 const PROG={maj:{v:[[1,5,6,4],[1,6,4,5],[1,4,5,1],[6,4,1,5]],c:[[4,5,3,6],[1,5,6,4],[4,1,5,6],[6,4,1,5]]},
             min:{v:[[1,6,3,7],[1,4,7,3],[1,7,6,7]],c:[[6,7,1,1],[1,6,3,7],[4,7,3,6]]}};
 const STYLES={ballad:{n:'발라드',bpm:80},dance:{n:'댄스',bpm:122},kids:{n:'동요',bpm:108},rock:{n:'록',bpm:130},trot:{n:'트로트',bpm:114}};
-const INSTS={piano:'피아노',flute:'피리',synth:'신스',box:'오르골',violin:'바이올린',sax:'색소폰',lead:'일렉 기타'};
+const INSTS={piano:'피아노',guitar:'통기타',lead:'일렉 기타',koto:'가야금풍',organ:'오르간',box:'오르골',flute:'피리',marimba:'실로폰',synth:'신스',violin:'바이올린',cello:'첼로',sax:'색소폰',trumpet:'트럼펫',accordion:'아코디언'};
 const mod7=d=>((d%7)+7)%7;
 function midiOf(song,r){const d=r-TONIC,sc=SCALE[song.mode];return 60+song.key-(song.key>5?12:0)+sc[mod7(d)]+12*Math.floor(d/7)}
 function chordName(song,c){const sc=SCALE[song.mode];return KEYS[(song.key+sc[c-1])%12]+QUAL[song.mode][c-1]}
@@ -185,13 +185,15 @@ function mkMaster(ctx){const g=ctx.createGain(),c=ctx.createDynamicsCompressor()
 function noiseBuf(ctx){let b=nbufs.get(ctx);if(!b){b=ctx.createBuffer(1,ctx.sampleRate*.5,ctx.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;nbufs.set(ctx,b)}return b}
 const hz=m=>440*2**((m-69)/12);
 // ---------- 진짜 악기 소리 (FluidR3 GM 음원, MIT) ----------
-const SETS={piano:{},bass:{},gtr:{},drive:{},nylon:{},violin:{},sax:{}},RAW={},NN=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-const MELSET={piano:'piano',violin:'violin',sax:'sax',lead:'gtr'},PRO_INST={violin:1,sax:1,lead:1};
+const SETS={piano:{},bass:{},gtr:{},drive:{},nylon:{},steel:{},koto:{},organ:{},mbox:{},flute:{},marimba:{},violin:{},cello:{},sax:{},trumpet:{},accordion:{}},RAW={},NN=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const MELSET={piano:'piano',guitar:'steel',lead:'gtr',koto:'koto',organ:'organ',box:'mbox',flute:'flute',marimba:'marimba',violin:'violin',cello:'cello',sax:'sax',trumpet:'trumpet',accordion:'accordion'},PRO_INST={violin:1,cello:1,sax:1,trumpet:1,accordion:1};
+const MELOCT={cello:-12,box:12},SUSTAIN={organ:1,flute:1,violin:1,cello:1,sax:1,trumpet:1,accordion:1},NORM=new WeakMap();
+const melM=(e,inst)=>e.m+(MELOCT[inst]||0);
 async function loadSet(name,midis){const ctx=audio();if(!ctx||!SETS[name])return;const need=[...midis].filter(m=>!SETS[name][m]);if(!need.length)return;
   if(!RAW[name])RAW[name]=(async()=>{const t=await(await fetch('sounds/'+name+'.js')).text(),raw={};for(const m of t.matchAll(/"([A-G]b?\d)":\s*"data:audio\/mp3;base64,([^"]+)"/g))raw[m[1]]=m[2];return raw})();
   let raw;try{raw=await RAW[name]}catch(e){RAW[name]=null;throw e}
-  await Promise.all(need.map(async m=>{const b64=raw[NN[m%12]+(Math.floor(m/12)-1)];if(!b64)return;const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);SETS[name][m]=await ctx.decodeAudioData(u.buffer)}))}
-function wants(data,inst){const w={};for(const e of data.ev){const n=e.k==='mel'?MELSET[inst]:e.smp;if(n&&e.m)(w[n]||(w[n]=new Set())).add(e.m)}return w}
+  await Promise.all(need.map(async m=>{const b64=raw[NN[m%12]+(Math.floor(m/12)-1)];if(!b64)return;const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const b=await ctx.decodeAudioData(u.buffer),d=b.getChannelData(0);let pk=.01;for(let i=0;i<d.length;i+=4){const a=Math.abs(d[i]);if(a>pk)pk=a}NORM.set(b,Math.min(8,.3/pk));SETS[name][m]=b}))}
+function wants(data,inst){const w={};for(const e of data.ev){const n=e.k==='mel'?MELSET[inst]:e.smp;if(n&&e.m)(w[n]||(w[n]=new Set())).add(e.k==='mel'?melM(e,inst):e.m)}return w}
 const prep=(data,inst)=>Promise.all(Object.entries(wants(data,inst)).map(([n,s])=>loadSet(n,s).catch(()=>{})));
 const ready=(data,inst)=>Object.entries(wants(data,inst)).every(([n,s])=>[...s].every(m=>SETS[n][m]));
 function smp(ctx,out,buf,t,d,vol,rel){const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf;g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol,t+d);g.gain.exponentialRampToValueAtTime(.001,t+d+rel);s.connect(g);g.connect(out);s.start(t);s.stop(t+d+rel+.05)}
@@ -203,10 +205,9 @@ function osc(ctx,out,type,f,t,d,vol,a,sus,lp){const o=ctx.createOscillator(),g=c
 function noise(ctx,out,t,d,vol,type,fr){const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noiseBuf(ctx);f.type=type;f.frequency.value=fr;
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(out);s.start(t);s.stop(t+d+.02)}
 function sweep(ctx,out,t,f1,f2,len,vol){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+len*.7);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(out);o.start(t);o.stop(t+len+.02)}
-const MELVOL={piano:[2.1,.35],violin:[1.7,.12],sax:[1,.1],gtr:[2.1,.2]};
 function voice(ctx,out,e,t,inst){const f=hz(e.m||60),d=e.d;
   switch(e.k){
-    case'mel':{const ms=MELSET[inst],mb=ms&&SETS[ms][e.m];if(mb){smp(ctx,out,mb,t,d,MELVOL[ms][0],MELVOL[ms][1]);break}
+    case'mel':{const ms=MELSET[inst],mb=ms&&SETS[ms][melM(e,inst)];if(mb){smp(ctx,out,mb,t,d,NORM.get(mb)*(SUSTAIN[inst]?.6:1.05),SUSTAIN[inst]?.1:.35);break}
       if(inst==='flute'){const o=osc(ctx,out,'sine',f,t,d,.3,.04,.8),l=ctx.createOscillator(),lg=ctx.createGain();l.frequency.value=5.5;lg.gain.value=f*.006;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+d+.12);osc(ctx,out,'triangle',f*2,t,d,.03,.04,.6)}
       else if(inst==='synth'){osc(ctx,out,'sawtooth',f,t,d,.16,.01,.6,2200);osc(ctx,out,'square',f*1.005,t,d,.05,.01,.6,1800)}
       else if(inst==='box'){osc(ctx,out,'sine',f*2,t,Math.max(d,.5),.26,.003,.02);osc(ctx,out,'sine',f*4,t,.25,.06,.003,.02)}
@@ -382,7 +383,7 @@ function store(){if(song)song.at=Date.now();try{localStorage.setItem(KEY,JSON.st
 const FREE_SONGS=5;
 function pro(what){if(db.pro)return true;
   sheet(`<h3>⭐ 프로에서 열리는 기능이야</h3><p style="margin:0 0 12px">"${esc(what)}"은(는) 프로에서 쓸 수 있어.</p>
-  <div class="card" style="line-height:2">🚀 발매 꾸러미 (음원·표지·발매 정보)<br>🎼 MIDI 파일로 저장<br>🎻 프로 악기 (바이올린·색소폰·일렉 기타)<br>📚 노래 무제한 보관 (무료는 ${FREE_SONGS}곡)</div>
+  <div class="card" style="line-height:2">🚀 발매 꾸러미 (음원·표지·발매 정보)<br>🎼 MIDI 파일로 저장<br>🎻 프로 악기 (바이올린·첼로·색소폰·트럼펫·아코디언)<br>📚 노래 무제한 보관 (무료는 ${FREE_SONGS}곡)</div>
   <button class="big yel" id="buy">⭐ 프로 열기</button><p class="hint">작사·작곡·목소리 녹음·WAV 저장·친구에게 보내기는 계속 무료야. 프로는 한 번만 결제하고, 결제한 기기에서 쓸 수 있어.</p>`);
   $('#buy').onclick=buy;billing().then(s=>s&&s.getDetails([SKU])).then(d=>{if(d&&d[0]&&$('#buy'))$('#buy').textContent='⭐ 프로 열기 · '+new Intl.NumberFormat('ko-KR',{style:'currency',currency:d[0].price.currency}).format(d[0].price.value)+' (한 번만 결제)'}).catch(()=>{});return false}
 const SKU='pro_unlock';let dg=null;
@@ -454,7 +455,7 @@ function quick(){if(!room())return;audio();sheet(`<h3>어떤 노래로 할까?</
 
 // ================= 편집 화면 =================
 function editor(){const sec=song.sections[cur];fit(sec);
-  {const ms=MELSET[song.inst];if(ms&&ac){const need=[];for(let i=0;i<ROWS;i++)need.push(midiOf(song,i));loadSet(ms,need).catch(()=>{})}}
+  {const ms=MELSET[song.inst];if(ms&&ac){const need=[];for(let i=0;i<ROWS;i++)need.push(midiOf(song,i)+(MELOCT[song.inst]||0));loadSet(ms,need).catch(()=>{})}}
   app.innerHTML=`<div class="row"><button class="fit ghost" id="back">←</button><input class="title" id="title" type="text" placeholder="노래 제목" maxlength="30" value="${esc(song.title)}"></div>
   <div class="tabs" id="tabs">${song.sections.map((s,i)=>`<button class="chip${i===cur?' on':''}" data-i="${i}">${esc(s.name)}</button>`).join('')}<button class="chip" id="addSec">＋ 구간</button><button class="chip" id="secMenu">⋯</button></div>
   <label class="f">가사 — 한 줄이 한 소절이야</label><textarea id="lyr" placeholder="여기에 가사를 써 봐&#10;한 줄에 7~11글자가 부르기 좋아" spellcheck="false">${esc(sec.lyrics)}</textarea>
