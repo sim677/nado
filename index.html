@@ -385,7 +385,41 @@ const MORE={
  겨울:[['귤 한 봉지 까먹는 아랫목','손끝이 노랗게 물들어도','창밖엔 소복소복 눈이 오고','이불 속은 봄처럼 따뜻해'],['메리 크리스마스 내 사람아','올해도 곁에 있어 줘서','트리 불빛보다 반짝이는','네 눈 속에 내가 살고 싶어']],
  우정:[['교실 뒷문 옆 맨 끝자리에','쪽지 하나 접어 몰래 던져','선생님께 둘이 불려 가도','복도에서 킥킥 웃었지'],['건배하자 변한 건 없다고','흰머리 몇 가닥 늘었어도','네 앞에 서면 나는 언제나','열일곱 그때 그 애가 돼']]};
 for(const t in MORE){BANK[t].v.push(MORE[t][0]);BANK[t].c.push(MORE[t][1])}
-function lyricFor(theme,sec,i){const kind=/후렴/.test(sec.name)?'c':'v',a=BANK[theme][kind];let t=a[i%a.length].join('\n');
+Object.assign(BANK,{
+ '슬픈 사랑':{v:[['사랑한다 말한 그 입술로','미안하다 말하던 그 밤에','우산도 없이 걸어 나와서','빗물인 척 한참을 울었어'],['지우려 해도 남은 네 번호','누르지 못해 화면만 켜고','잘 지내냐는 흔한 인사도','나에겐 너무 먼 말이 됐어']],
+   c:[['사랑이 이렇게 아픈 거라면','처음부터 몰랐으면 했어','그래도 너를 만난 그 봄을','나는 끝내 미워하지 못해'],['가지 마 그 말을 삼키고서','웃으며 너를 보내 줬지만','돌아선 네 뒷모습 뒤에서','내 하루가 전부 무너졌어']]},
+ 독립:{v:[['이름 없이 떠난 그 사람들','언 강을 건너 밤길을 갔네','품속에 접어 넣은 태극기','돌아올 날을 적지 않았네'],['어머니 지어 주신 솜옷에','눈물 자국만 남겨 두고서','빼앗긴 들에 봄을 부르러','기차는 북쪽으로 떠났네']],
+   c:[['대한 독립 만세 그 외침이','백 년을 건너 여기 울린다','그날의 함성 잊지 않으리','우리가 이어 부를 노래여'],['꽃이 되어 돌아온 사람아','이 땅의 봄은 그대 것이다','이름 석 자 불러 드리리','다시는 빼앗기지 않으리']]},
+ 고향:{v:[['감나무 한 그루 서 있던 집','마루 끝에 걸터앉은 저녁','밥 짓는 연기 피어오르면','어머니 나를 부르던 소리'],['버스가 하루 세 번 오던 길','흙먼지 속에 손 흔들던 너','떠나올 때는 몰랐었구나','그 길이 이리 그리울 줄은']],
+   c:[['고향 하늘은 지금도 파랄까','개울물 소리 여전히 맑을까','꿈에서라도 한번 가고 싶은','내 어린 날이 사는 그 마을'],['돌아가리라 언젠가 한번은','흰머리 이고 그 길을 걸으리','반겨 줄 이 하나 없다 해도','나를 기억할 저 느티나무']]},
+ 부모님:{v:[['새벽마다 들리던 도마 소리','도시락 뚜껑에 맺힌 김처럼','말없이 건네주던 그 마음을','나는 왜 이제야 알았을까'],['굽은 등 뒤로 지는 저녁 해','작아진 어깨 처음 본 날에','괜찮다 하던 그 한마디가','제일 아픈 거짓말이었네']],
+   c:[['어머니 아버지 불러 봅니다','받기만 하고 드린 게 없어','늦었지만 이 노래에 담아','사랑한다고 전해 봅니다'],['오래오래 곁에 있어 줘요','이제는 내가 업어 드릴게','당신이 걸어온 그 먼 길을','꽃길로 바꿔 드릴게요']]},
+ 청춘:{v:[['막차를 놓친 새벽 거리에','편의점 불빛 아래 둘러앉아','컵라면 하나 나눠 먹으며','우린 세상을 다 가진 듯했지'],['통장 잔고는 늘 바닥이고','내일 일은 아무도 몰라도','기타 하나 낡은 운동화로','어디든 갈 수 있을 것 같았어']],
+   c:[['청춘아 조금만 천천히 가','아직 못 해 본 게 너무 많아','넘어져도 웃던 그 얼굴로','한 번만 더 달려 보고 싶어'],['빛나던 우리 그 여름밤을','누가 뭐래도 잊지 않을래','서툴러서 더 눈부셨던','스무 살의 나에게 건배']]},
+ 꿈:{v:[['서랍 속 깊이 넣어 둔 노트','먼지를 털고 다시 펼쳐 봐','삐뚤빼뚤한 어린 글씨로','되고 싶은 걸 적어 놨었지'],['안 된다는 말 수없이 듣고','고개 숙인 채 걷던 날에도','가슴 한구석 꺼지지 않던','작은 불씨가 나를 데웠어']],
+   c:[['꿈꾸는 나는 지지 않아','늦었다는 말 믿지 않을래','한 걸음씩만 걸어가다 보면','언젠가 닿을 내 별이 있어'],['날아올라 저 하늘 끝까지','무거운 걱정 내려놓고서','오늘의 내가 내일의 나에게','포기 안 해서 고맙다 하게']]},
+ 바다:{v:[['창문을 내리면 짠 내음이','파란 표지판엔 바다라 쓰여','신발은 벗어 손에 들고서','모래 위를 맨발로 달렸지'],['파도가 지운 우리 이름을','몇 번이고 다시 적으면서','해가 수평선에 닿을 때까지','아무 말 없이 앉아 있었어']],
+   c:[['바다야 내 얘기 좀 들어 줘','가슴에 쌓인 것 다 던질게','파도 소리에 씻겨 가도록','크게 한번 소리쳐 볼 거야'],['여름이 가도 잊지 못할 거야','반짝거리던 그날의 물빛','네 웃음소리 파도에 섞여','지금도 귓가에 밀려와']]},
+ 인생:{v:[['앞만 보고 달려온 세월이','돌아보니 굽이굽이 고개','넘어진 자리마다 꽃이 피어','헛된 걸음은 하나 없었네'],['젊은 날엔 몰랐던 것들이','주름 사이로 하나씩 보여','가진 것보다 곁에 있는 이','그게 전부란 걸 이제 알아']],
+   c:[['인생아 고맙다 이만하면','울던 날보다 웃은 날 많아','남은 길은 쉬엄쉬엄 가자','노을도 이렇게 고운 것을'],['한 잔 받아라 수고했다고','내가 나에게 따라 주는 술','잘 살았다고 참 잘 견뎠다고','오늘은 나를 안아 주련다']]},
+ 퇴근:{v:[['알람 다섯 개 겨우 끄고서','지하철 틈에 몸을 구겨 넣어','모니터 속에 하루가 가고','창밖은 벌써 어두워졌네'],['부장님 농담 웃어넘기고','식은 커피로 오후를 버텨','달력에 그린 빨간 동그라미','월급날까지 아직 열흘']],
+   c:[['퇴근이다 오늘도 살았다','넥타이 풀고 하늘을 본다','치킨 한 마리 맥주 한 캔에','이게 행복이지 뭐 별거 있나'],['수고했어 오늘의 나에게','아무도 몰라도 나는 알아','내일 걱정은 내일 하기로','지금은 그냥 푹 자기로 해']]},
+ 반려동물:{v:[['현관문 소리에 달려 나와','꼬리가 먼저 인사를 하네','온종일 나만 기다렸다고','까만 두 눈이 말을 하네'],['소파 한쪽은 네 자리가 됐고','산책길마다 네가 앞장서','작은 발소리 따라 걷다 보면','나쁜 하루도 다 잊어버려']],
+   c:[['고마워 내게 와 줘서','말은 못 해도 다 알고 있어','네가 주는 사랑 반만큼만','나도 누군가에게 주고 싶어'],['오래오래 내 곁에 있어 줘','느린 걸음도 기다려 줄게','세상 누구보다 따뜻했던','너를 평생 기억할 거야']]},
+ 믿음:{v:[['지친 무릎으로 엎드린 밤','아무 말도 나오지 않을 때','조용히 나를 감싸 안으신','그 손길에 눈물이 흘렀네'],['광야 같은 길을 걸을 때도','구름 기둥 되어 앞서가신','한 번도 나를 놓지 않으신','그 사랑을 이제야 압니다']],
+   c:[['주님 나의 노래가 되시고','어둔 밤에도 빛이 되시니','두려움 없이 걸어가리라','내 평생에 주만 따르리'],['감사해요 오늘의 숨결도','받을 자격 없는 이 은혜도','작은 입술로 드리는 찬양','기쁘게 받아 주옵소서']]}});
+// 적은 주제 낱말 → 이야기 종류. 맞는 게 없으면 그 낱말을 넣어서 새로 쓴다
+const KW=[['독립','독립 광복 만세 삼일 3.1 태극기 조국 애국 의사 열사 안중근 유관순 윤봉길 김구 나라 항일'],['슬픈 사랑','슬픈 슬픔 아픈 눈물 상처 비련 짝사랑 울었'],['이별','이별 헤어 그리움 그리워 보고싶 떠난 추억 미련'],
+ ['믿음','믿음 신앙 하나님 주님 예수 찬양 교회 기도 은혜 감사 성경 십자가'],['부모님','부모 엄마 아빠 어머니 아버지 효도 할머니 할아버지 가족'],['고향','고향 시골 옛집 시절 마을'],['반려동물','강아지 고양이 반려 멍멍 댕댕 냥이 반려견 멍뭉'],
+ ['퇴근','퇴근 퇴사 직장 회사 월급 출근 야근 알바 사장 부장 월요일'],['인생','인생 세월 나이 중년 노을 황혼 은퇴 환갑 칠순'],['청춘','청춘 스무 젊 대학 20대 이십대'],['꿈','꿈 희망 도전 목표 미래 성공'],['바다','바다 여름 파도 해변 섬 휴가철'],
+ ['겨울','겨울 크리스마스 성탄 첫눈 눈사람 눈꽃'],['여행','여행 떠나 휴가 기차 드라이브 제주'],['우정','우정 친구 동창 학교 동기'],['응원','응원 힘내 위로 용기 화이팅 파이팅 괜찮'],['사랑','사랑 좋아 설레 고백 연애 첫사랑 결혼 프러포즈']];
+const SADT={이별:1,'슬픈 사랑':1,독립:1};
+function themeOf(txt){const t=' '+txt.trim()+' ';if(!t.trim())return null;if(BANK[txt.trim()])return txt.trim();let best=null,top=0;for(const[k,w]of KW){const n=w.split(' ').filter(x=>x&&t.includes(x)).length;if(n>top){top=n;best=k}}return best}
+const jong=w=>{const c=w.charCodeAt(w.length-1);return c>=44032&&c<=55203?(c-44032)%28>0:false},jo=(w,a,b)=>w+(jong(w)?a:b);
+function freeBank(w){w=w.trim().slice(0,12);return{v:[[w+' 그 한마디 떠올리면','가슴 한쪽이 먼저 뛰어','아무도 모르게 적어 둔','내 마음을 이제 노래해'],['오늘도 나는 '+jo(w,'을','를')+' 생각해','걷다가도 문득 멈춰 서서','바람결에 실어 보낸 말이','언젠가 그곳에 닿기를'],['누가 물으면 '+jo(w,'이라','라')+' 답해','내 하루를 채운 이름이라','지워지지 않는 글씨처럼','가슴 깊이 새겨 두었어']],
+  c:[[w+' '+w+' 불러 본다','목이 메도 다시 한 번','이 노래가 끝나기 전에','내 마음이 전해지도록'],['잊지 않을게 '+jo(w,'을','를'),'시간이 흘러 희미해져도','노래가 되어 남을 테니','오래오래 불러 줄게'],[jo(w,'이','가')+' 있어 내가 있어','흔들려도 다시 일어나','오늘 밤도 너를 향해','목소리 높여 노래할게']]}}
+const bankOf=th=>BANK[th]||freeBank(th),topicOf=txt=>txt.trim()?(themeOf(txt)||txt.trim()):null;
+function lyricFor(theme,sec,i){const kind=/후렴/.test(sec.name)?'c':'v',a=bankOf(theme)[kind];let t=a[i%a.length].join('\n');
   if(t===sec.lyrics)t=a[(i+1)%a.length].join('\n');return t}
 
 // ================= 저장 =================
@@ -497,12 +531,13 @@ function home(){stop();song=null;$('#bar').hidden=true;
     else if(b.dataset.del){const s=db.songs.find(x=>x.id===b.dataset.del);if(confirm(`"${s.title||'제목 없는 노래'}" 지울까? 녹음한 목소리도 같이 지워져. 되돌릴 수 없어.`)){db.songs=db.songs.filter(x=>x!==s);idbDo('readwrite',o=>o.delete(s.id)).catch(()=>{});store();home()}}};
   $('#demos').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();const i=+b.dataset.demo;let s=db.songs.find(x=>x.demo===i);if(!s){s=DEMOS[i][2]();s.demo=i;db.songs.push(s)}open(s);play()}}
 function open(s){if(!INSTS[s.inst])s.inst='piano';song=s;cur=0;sel=-1;undo=[];store();$('#bar').hidden=false;editor();scrollTo(0,0);loadVox(s).then(()=>{if(song===s)voxCard()})}
-function quick(){if(!room())return;audio();sheet(`<h3>어떤 노래로 할까?</h3><label class="f">이야기</label><div class="chips" id="qT">${Object.keys(BANK).map((t,i)=>`<button class="chip${i?'':' on'}">${t}</button>`).join('')}</div>
+function quick(){if(!room())return;audio();sheet(`<h3>어떤 노래로 할까?</h3><label class="f">주제 — 아무 말이나 적어도 돼</label><input type="text" id="qW" maxlength="20" placeholder="예: 독립운동, 슬픈 사랑, 우리 강아지" autocomplete="off"><label class="f">또는 골라 봐</label><div class="chips" id="qT">${Object.keys(BANK).map((t,i)=>`<button class="chip${i?'':' on'}">${t}</button>`).join('')}</div>
   <label class="f">분위기</label><div class="chips" id="qS">${Object.entries(STYLES).map(([k,v],i)=>`<button class="chip${i?'':' on'}" data-k="${k}">${v.n}</button>`).join('')}</div>
   <div style="height:16px"></div><button class="big yel" id="qGo">만들어 줘</button>`);
   for(const id of['#qT','#qS'])$(id).onclick=e=>{if(e.target.matches('.chip')){$(id).querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));e.target.classList.add('on')}};
-  $('#qGo').onclick=()=>{const th=$('#qT .on').textContent,st=$('#qS .on').dataset.k,s=newSong(),r=Math.floor(Math.random()*1e6);
-    Object.assign(s,{title:th+' 노래',style:st,bpm:STYLES[st].bpm,mode:th==='이별'?'min':'maj',key:th==='이별'?9:[0,5,7,2][r%4],inst:st==='ballad'?'piano':st==='kids'?'box':st==='trot'?'synth':'piano'});
+  $('#qW').oninput=()=>{const m=themeOf($('#qW').value);$('#qT').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',m?c.textContent===m:false));if(!m&&!$('#qW').value.trim())$('#qT .chip').classList.add('on')};
+  $('#qGo').onclick=()=>{const tx=$('#qW').value.trim(),on=$('#qT .on'),th=topicOf(tx)||(on?on.textContent:'사랑'),st=$('#qS .on').dataset.k,s=newSong(),r=Math.floor(Math.random()*1e6);
+    Object.assign(s,{title:(tx||th)+' 노래',style:st,bpm:STYLES[st].bpm,mode:SADT[th]?'min':'maj',key:SADT[th]?9:[0,5,7,2][r%4],inst:st==='ballad'?'piano':st==='kids'?'box':st==='trot'?'synth':'piano'});
     s.sections.forEach((sec,i)=>{sec.lyrics=lyricFor(th,sec,r);compose(s,i,r+i*99)});db.songs.push(s);closeSheet();open(s);play()}}
 
 // ================= 편집 화면 =================
@@ -582,8 +617,8 @@ function secMenu(){const sec=song.sections[cur];sheet(`<h3>"${esc(sec.name)}" �
   $('#mL').onclick=()=>mv(-1);$('#mR').onclick=()=>mv(1);
   $('#mC').onclick=()=>{snap();sec.notes=[];sel=-1;store();closeSheet();editor();toast('비웠어. 되돌리기로 살릴 수 있어')};
   $('#mD').onclick=()=>{if(song.sections.length<2){toast('구간은 하나는 있어야 해');return}snap();stop();song.sections.splice(cur,1);cur=Math.max(0,cur-1);sel=-1;store();closeSheet();editor();toast('지웠어. 되돌리기로 살릴 수 있어')}}
-function writeSheet(){const sec=song.sections[cur];sheet(`<h3>어떤 이야기를 쓸까?</h3><div class="chips">${Object.keys(BANK).map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('')}</div><p class="hint">"${esc(sec.name)}" 가사를 써 줄게. 이야기마다 세 가지씩 있어서, 또 누르면 다른 가사가 나와.</p>`);
-  $('#box').onclick=e=>{const t=e.target.dataset&&e.target.dataset.t;if(!t)return;snap();sec.lyrics=lyricFor(t,sec,Math.floor(Math.random()*8));
+function writeSheet(){const sec=song.sections[cur];sheet(`<h3>어떤 이야기를 쓸까?</h3><div style="display:flex;gap:8px"><input type="text" id="wW" maxlength="20" placeholder="주제를 적어 봐 (예: 독립운동)" autocomplete="off" style="flex:1;min-width:0"><button class="chip on" id="wGo" data-go="1">써 줘</button></div><div style="height:10px"></div><div class="chips">${Object.keys(BANK).map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('')}</div><p class="hint">"${esc(sec.name)}" 가사를 써 줄게. 주제를 적으면 거기 맞춰 쓰고, 맞는 이야기가 없으면 그 말을 넣어서 써. 또 누르면 다른 가사가 나와.</p>`);
+  $('#box').onclick=e=>{const d=e.target.dataset||{},t=d.go?topicOf($('#wW').value):d.t;if(d.go&&!t){toast('주제를 먼저 적어 줘');return}if(!t)return;snap();sec.lyrics=lyricFor(t,sec,Math.floor(Math.random()*8));
     const had=sec.notes.length;if(!had)compose(song,cur,Math.floor(Math.random()*1e9));store();$('#box').onclick=null;closeSheet();editor();toast(had?'가사를 바꿨어':'가사 쓰고 멜로디도 붙였어')}}
 function copyText(){const t=(song.title||'제목 없는 노래')+`  (${KEYS[song.key]}${song.mode==='min'?'m':''}, ♩=${song.bpm})\n\n`+song.sections.map(s=>`[${s.name}]\n${s.chords.map(c=>chordName(song,c)).join(' | ')}\n${s.lyrics}`).join('\n\n');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('복사했어'),()=>{sheet(`<h3>가사·코드</h3><textarea rows="12" readonly>${esc(t)}</textarea>`)})}
