@@ -290,6 +290,13 @@ async function record(){if(P.rec)return;stop();const ctx=audio();
       VOX[my.id]={buf,off};await idbDo('readwrite',o=>o.put({blob,off},my.id));toast('목소리를 담았어. ▶ 처음부터로 들어 봐')}catch(e){toast('녹음을 저장하지 못했어')}
     if(song===my)voxCard()};
   await prep(build(song),song.inst);rec.start()}
+const IEMO={piano:'🎹',guitar:'🪕',lead:'🎸',koto:'🎐',organ:'⛪',box:'🎁',flute:'🪈',marimba:'🎶',synth:'🎛️',violin:'🎻',cello:'🎻',sax:'🎷',trumpet:'🎺',accordion:'🪗'},SEMO={ballad:'🌙',dance:'🪩',kids:'🧸',rock:'🤘',trot:'🎤'};
+const big='style="flex:none;width:calc(33.3% - 6px);padding:12px 2px;font-size:15px;line-height:1.5"';
+function instSheet(){sheet(`<h3>🎹 멜로디 악기 고르기</h3><p class="hint">누르면 그 악기 소리가 나. ⭐는 프로 악기라 10초만 들려줘.</p><div class="chips" id="iGrid" style="gap:9px;margin:12px 0">${Object.entries(INSTS).map(([k,v])=>`<button ${big} class="chip${song.inst===k?' on':''}" data-k="${k}"><span style="font-size:26px">${IEMO[k]}</span><br>${v}${PRO_INST[k]&&!db.pro?' ⭐':''}</button>`).join('')}</div><button class="yel" id="iOk">다 골랐어</button>`);
+  $('#iOk').onclick=closeSheet;$('#iGrid').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;if(PRO_INST[k]&&!db.pro){closeSheet();previewPro(k);return}
+    song.inst=k;store();const on=P.on,o=P.only;editor();instSheet();if(on)play(o);else taste(k)}}
+function styleSheet(){sheet(`<h3>🥁 반주 고르기</h3><p class="hint">드럼·베이스·기타가 분위기에 맞게 바뀌어. 빠르기도 같이 바뀌어.</p><div class="chips" id="yGrid" style="gap:9px;margin:12px 0">${Object.entries(STYLES).map(([k,v])=>`<button ${big} class="chip${song.style===k?' on':''}" data-k="${k}"><span style="font-size:26px">${SEMO[k]}</span><br>${v.n}</button>`).join('')}</div><button class="yel" id="yOk">다 골랐어</button>`);
+  $('#yOk').onclick=closeSheet;$('#yGrid').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.k;song.style=k;song.bpm=STYLES[k].bpm;store();editor();styleSheet();if(hasNotes()){P.only=cur;play(cur)}}}
 // 악기를 고르면 세 음을 들려준다
 async function taste(k){const ctx=audio();if(!ctx)return;const my=song,ms=MELSET[k],rows=[3,5,7],need=rows.map(x=>midiOf(song,x)+(MELOCT[k]||0));
   if(ms&&!need.every(m=>SETS[ms][m])){toast("🎵 "+INSTS[k]+" 소리 불러오는 중…");try{await loadSet(ms,need)}catch(e){toast("소리를 못 가져왔어. 인터넷을 확인해 줘");return}}
@@ -398,7 +405,7 @@ async function restore(){const svc=await billing();if(!svc)return;try{for(const 
 async function buy(){const svc=await billing();if(!svc){toast('결제는 플레이 스토어에서 받은 앱에서만 돼. 아직 준비 중이야');return}
   try{const res=await new PaymentRequest([{supportedMethods:'https://play.google.com/billing',data:{sku:SKU}}],{total:{label:'Total',amount:{currency:'KRW',value:'0'}}}).show();
     await grant(res.details.purchaseToken,svc);await res.complete('success');closeSheet();toast('⭐ 프로가 열렸어! 고마워');if(song)editor();else home()}catch(e){toast('결제가 끝나지 않았어')}}
-const room=()=>db.pro||db.songs.length<FREE_SONGS||pro('노래 '+(FREE_SONGS+1)+'곡 넘게 보관하기');
+const room=()=>db.pro||db.songs.filter(x=>x.demo==null).length<FREE_SONGS||pro('노래 '+(FREE_SONGS+1)+'곡 넘게 보관하기');
 const COVER={ballad:'🌙',dance:'🪩',kids:'🎈',rock:'🎸',trot:'🎤'};
 function cover(s){let n=0;for(const c of s.id||s.title)n=n*31+c.charCodeAt(0)>>>0;const a=n%360;return `<span class="ico" style="background:linear-gradient(135deg,hsl(${a} 95% 82%),hsl(${(a+70)%360} 95% 76%))">${COVER[s.style]||'🎵'}</span>`}
 const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
@@ -428,7 +435,18 @@ function demo2(){const s=newSong();Object.assign(s,{title:'박수 칠게',bpm:11
   s.sections[0].lyrics=BANK.응원.v[1].join('\n');s.sections[1].lyrics=BANK.응원.c[1].join('\n');compose(s,0,2024);compose(s,1,1225);return s}
 function demo3(){const s=newSong();Object.assign(s,{title:'식은 국물',bpm:78,style:'ballad',inst:'flute',mode:'min',key:9});
   s.sections[0].lyrics=BANK.이별.v[1].join('\n');s.sections[1].lyrics=BANK.이별.c[0].join('\n');compose(s,0,77);compose(s,1,303);return s}
-const DEMOS=[['첫눈 오는 밤','발라드 · 손으로 쓴 곡',demo1],['박수 칠게','트로트',demo2],['식은 국물','단조 발라드',demo3]];
+function gen(title,theme,o,seed){return()=>{const s=newSong();Object.assign(s,{title,wild:35},o);if(!o.bpm)s.bpm=STYLES[s.style].bpm;s.sections=[newSec('1절'),newSec('후렴'),newSec('2절'),newSec('후렴')];
+  s.sections.forEach((sec,i)=>{const a=BANK[theme][i%2?'c':'v'];sec.lyrics=a[(i>>1)%a.length].join('\n');if(i===3){const c=s.sections[1];sec.lyrics=c.lyrics;sec.chords=[...c.chords];sec.bars=c.bars;sec.notes=c.notes.map(n=>({...n}))}else compose(s,i,seed+i*7)});return s}}
+const DEMOS=[['첫눈 오는 밤','발라드 · 피아노',demo1],['박수 칠게','트로트 · 신스',demo2],['식은 국물','단조 발라드 · 피리',demo3],
+ ['한 정거장 더','록 · 일렉 기타',gen('한 정거장 더','사랑',{style:'rock',inst:'lead',key:4},11)],
+ ['떠나자','댄스 · 신스',gen('떠나자','여행',{style:'dance',inst:'synth',key:9,mode:'min'},23)],
+ ['내 짝꿍','동요 · 실로폰',gen('내 짝꿍','우정',{style:'kids',inst:'marimba',key:0},31)],
+ ['겨울 창가','발라드 · 오르골',gen('겨울 창가','겨울',{style:'ballad',inst:'box',key:5,bpm:76},47)],
+ ['괜찮아 잘했어','발라드 · 통기타',gen('괜찮아 잘했어','응원',{style:'ballad',inst:'guitar',key:7,bpm:88},53)],
+ ['달빛 편지','단조 발라드 · 가야금풍',gen('달빛 편지','이별',{style:'ballad',inst:'koto',key:2,mode:'min',bpm:72},61)],
+ ['다시 뛰어','록 · 오르간',gen('다시 뛰어','응원',{style:'rock',inst:'organ',key:9,bpm:126},71)],
+ ['우리 여행','트로트 · 통기타',gen('우리 여행','여행',{style:'trot',inst:'guitar',key:0},83)],
+ ['안녕 내 사랑','댄스 · 일렉 기타',gen('안녕 내 사랑','이별',{style:'dance',inst:'lead',key:4,mode:'min',bpm:118},97)]];
 
 // ================= 첫 화면 =================
 function home(){stop();song=null;$('#bar').hidden=true;
@@ -447,7 +465,7 @@ function home(){stop();song=null;$('#bar').hidden=true;
     else if(b.dataset.mix){if(!room())return;audio();const o=db.songs.find(x=>x.id===b.dataset.mix),s=JSON.parse(JSON.stringify(o)),ks=Object.keys(STYLES);delete s.demo;
       s.id=newSong().id;s.style=ks[(ks.indexOf(o.style)+1)%ks.length];s.bpm=STYLES[s.style].bpm;s.title=(o.title||'노래')+' '+STYLES[s.style].n+' 리믹스';db.songs.push(s);open(s);play();toast(STYLES[s.style].n+' 반주로 바꿔 봤어')}
     else if(b.dataset.del){const s=db.songs.find(x=>x.id===b.dataset.del);if(confirm(`"${s.title||'제목 없는 노래'}" 지울까? 녹음한 목소리도 같이 지워져. 되돌릴 수 없어.`)){db.songs=db.songs.filter(x=>x!==s);idbDo('readwrite',o=>o.delete(s.id)).catch(()=>{});store();home()}}};
-  $('#demos').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();const i=+b.dataset.demo;let s=db.songs.find(x=>x.demo===i);if(!s){if(!room())return;s=DEMOS[i][2]();s.demo=i;db.songs.push(s)}open(s);play()}}
+  $('#demos').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();const i=+b.dataset.demo;let s=db.songs.find(x=>x.demo===i);if(!s){s=DEMOS[i][2]();s.demo=i;db.songs.push(s)}open(s);play()}}
 function open(s){if(!INSTS[s.inst])s.inst='piano';song=s;cur=0;sel=-1;undo=[];store();$('#bar').hidden=false;editor();scrollTo(0,0);loadVox(s).then(()=>{if(song===s)voxCard()})}
 function quick(){if(!room())return;audio();sheet(`<h3>어떤 노래로 할까?</h3><label class="f">이야기</label><div class="chips" id="qT">${Object.keys(BANK).map((t,i)=>`<button class="chip${i?'':' on'}">${t}</button>`).join('')}</div>
   <label class="f">분위기</label><div class="chips" id="qS">${Object.entries(STYLES).map(([k,v],i)=>`<button class="chip${i?'':' on'}" data-k="${k}">${v.n}</button>`).join('')}</div>
@@ -462,11 +480,11 @@ function editor(){const sec=song.sections[cur];fit(sec);
   {const ms=MELSET[song.inst];if(ms&&ac){const need=[];for(let i=0;i<ROWS;i++)need.push(midiOf(song,i)+(MELOCT[song.inst]||0));loadSet(ms,need).catch(()=>{})}}
   app.innerHTML=`<div class="row"><button class="fit ghost" id="back">←</button><input class="title" id="title" type="text" placeholder="노래 제목" maxlength="30" value="${esc(song.title)}"></div>
   <div class="tabs" id="tabs">${song.sections.map((s,i)=>`<button class="chip${i===cur?' on':''}" data-i="${i}">${esc(s.name)}</button>`).join('')}<button class="chip" id="addSec">＋ 구간</button><button class="chip" id="secMenu">⋯</button></div>
+  <div class="row" style="margin-top:10px"><button id="instBtn">${IEMO[song.inst]} 악기: ${INSTS[song.inst]}</button><button id="styleBtn">🥁 반주: ${STYLES[song.style].n}</button></div>
   <label class="f">가사 — 한 줄이 한 소절이야</label><textarea id="lyr" placeholder="여기에 가사를 써 봐&#10;한 줄에 7~11글자가 부르기 좋아" spellcheck="false">${esc(sec.lyrics)}</textarea>
   <div class="count" id="count"></div>
   <div class="row"><button class="yel" id="comp">✨ 작곡해 줘</button><button id="write">✍️ 가사 써 줘</button></div>
   <p class="hint" style="margin:8px 2px 0">작곡 단추는 누를 때마다 다른 멜로디가 나와. 빈칸을 누르면 음표가 생기고, 음표를 누르면 고를 수 있어.</p>
-<label class="f" style="margin-top:10px">🎹 멜로디 악기 — 누르면 소리가 바뀌어</label><div class="chips" id="sInst" style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px">${Object.entries(INSTS).map(([k,v])=>`<button style="flex:none" class="chip${song.inst===k?' on':''}" data-k="${k}">${v}${PRO_INST[k]&&!db.pro?' ⭐':''}</button>`).join('')}</div>
   <div class="roll"><div class="labels"><div class="sp"></div>${LABEL[song.mode].map((l,r)=>`<div class="${r===3||r===10?'t':''}">${l}</div>`).reverse().join('')}</div>
    <div class="scroll"><div class="chords" id="chords"></div><div class="grid" id="grid"></div></div></div>
   <div class="tools"><button id="tS" disabled>짧게</button><button id="tL" disabled>길게</button><button id="tU" disabled>▲</button><button id="tD" disabled>▼</button><button id="tX" disabled>지우기</button><button id="tZ">↩ 취소</button></div>
@@ -498,7 +516,7 @@ function editor(){const sec=song.sections[cur];fit(sec);
   $('#tZ').onclick=()=>{if(!undo.length){toast('되돌릴 게 없어');return}stop();const i=db.songs.indexOf(song);song=db.songs[i]=JSON.parse(undo.pop());cur=Math.min(cur,song.sections.length-1);sel=-1;store();editor()};
   $('#set').ontoggle=e=>setOpen=e.target.open;
   const pick=(id,fn)=>$(id).onclick=e=>{if(e.target.matches('.chip')){fn(e.target.dataset.k);store();editor();if(P.on)play(P.only)}};
-  pick('#sStyle',k=>{song.style=k;song.bpm=STYLES[k].bpm});pick('#sInst',k=>{if(PRO_INST[k]&&!db.pro){previewPro(k);return}song.inst=k;if(!P.on)taste(k)});{const on=$('#sInst .on');if(on)$('#sInst').scrollLeft=on.offsetLeft-$('#sInst').offsetLeft-90}pick('#sMix',k=>song.mix[k]=song.mix[k]===false);
+  pick('#sStyle',k=>{song.style=k;song.bpm=STYLES[k].bpm});$('#instBtn').onclick=instSheet;$('#styleBtn').onclick=styleSheet;pick('#sMix',k=>song.mix[k]=song.mix[k]===false);
   $('#bpm').oninput=e=>{song.bpm=+e.target.value;$('#bpmV').textContent=song.bpm};$('#bpm').onchange=()=>store();$('#wild').onchange=e=>{song.wild=+e.target.value;store()};
   $('#key').onchange=e=>{song.key=+e.target.value;store();editor()};$('#mode').onchange=e=>{song.mode=e.target.value;store();editor()};
   voxCard();$('#kit').onclick=kit;$('#guide').onclick=guide;
