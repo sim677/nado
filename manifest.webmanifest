@@ -1,0 +1,15 @@
+{
+  "name": "너도 작곡가",
+  "short_name": "너도 작곡가",
+  "description": "가사만 쓰면 멜로디와 반주가 붙는 작사·작곡 앱",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1d1a2e",
+  "theme_color": "#1d1a2e",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
