@@ -421,14 +421,40 @@ function freeBank(w){w=w.trim().slice(0,12);return{v:[[w+' 그 한마디 떠올�
 const bankOf=th=>BANK[th]||freeBank(th),topicOf=txt=>txt.trim()?(themeOf(txt)||txt.trim()):null;
 // AI 작사 서버 주소. 비어 있으면 가사 은행만 쓴다
 const AI_URL=localStorage.nadoAi||'';
+const devId=()=>db.dev||(db.dev=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>(x%36).toString(36)).join(''),store(),db.dev);
 async function aiLyrics(topic,style,secs){if(!AI_URL||!topic||!navigator.onLine)return null;try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),45000);
-  const r=await fetch(AI_URL+'/lyrics',{method:'POST',headers:{'content-type':'application/json'},signal:c.signal,body:JSON.stringify({topic,style:STYLES[style].n,pro:!!db.pro,sections:secs.map(x=>({name:x.name,chorus:/후렴/.test(x.name)}))})});clearTimeout(tm);
+  const r=await fetch(AI_URL+'/lyrics',{method:'POST',headers:{'content-type':'application/json'},signal:c.signal,body:JSON.stringify({topic,style:STYLES[style].n,pro:!!db.pro,id:devId(),sections:secs.map(x=>({name:x.name,chorus:/후렴/.test(x.name)}))})});clearTimeout(tm);
   const j=await r.json();if(r.status===429){toast(j.msg||'오늘 AI 가사는 다 썼어');return null}if(!r.ok||!j.sections||j.sections.length!==secs.length)return null;return j}catch(e){return null}}
+// ---------- AI 가수 ----------
+const AIS={};
+function monoB64(buf,maxSec){const n=Math.min(buf.length,Math.floor(maxSec*buf.sampleRate))>>1,L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L,v=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))},sr=buf.sampleRate>>1;
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const x=(L[2*i]+L[2*i+1]+R[2*i]+R[2*i+1])/4;v.setInt16(44+i*2,Math.max(-1,Math.min(1,x))*32767,true)}
+  const u=new Uint8Array(v.buffer);let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(t)}
+function singOut(){const el=$('#gOut'),a=song&&AIS[song.id];if(!el||!a)return;el.innerHTML=`<div style="height:12px"></div><audio controls src="${a.url}" style="width:100%"></audio>${a.preview?'<p class="hint">무료 미리듣기라 앞 30초만 나와. ⭐ 프로는 끝까지 듣고 저장할 수 있어.</p>':'<div style="height:8px"></div><button class="big mint" id="gSave">💾 노래 저장</button>'}`;
+  if($('#gSave'))$('#gSave').onclick=()=>{saveFile(a.blob,' (AI 가수).mp3');toast('노래를 저장했어')}}
+function singSheet(){if(!hasNotes())return;stop();sheet(`<h3>🎤 AI 가수가 불러 줘</h3><p class="hint">${AI_URL?(db.pro?'가사와 곡을 보내면 AI 가수가 불러 줘. 1~2분 걸려.':'무료는 하루 1곡, 앞 30초만 들을 수 있어. ⭐ 프로는 끝까지 듣고 저장돼.'):'AI 가수는 준비 중이야. 곧 열려.'}</p>
+  <label class="f">목소리</label><div class="chips" id="gV"><button class="chip on" data-k="f">여자</button><button class="chip" data-k="m">남자</button></div>
+  <label class="f">부르는 방식</label><div class="chips" id="gM"><button class="chip on" data-k="cover">내 멜로디 그대로</button><button class="chip" data-k="new">AI가 새 곡으로</button></div>
+  <div style="height:14px"></div><button class="big yel" id="gGo"${AI_URL?'':' disabled'}>불러 줘</button><div id="gOut"></div><p class="hint">AI가 만든 노래야. 음원으로 낼 때는 AI로 만들었다고 밝혀야 해.</p>`);
+  for(const id of['#gV','#gM'])$(id).onclick=e=>{if(e.target.matches('.chip')){$(id).querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));e.target.classList.add('on')}};
+  singOut();$('#gGo').onclick=sing}
+async function sing(){const go=$('#gGo');if(!go||go.disabled)return;const my=song,say=t=>{const g=$('#gGo');if(g&&song===my)g.textContent=t},fail=m=>{const g=$('#gGo');if(g){g.disabled=false;g.textContent='불러 줘'}toast(m||'노래를 못 만들었어. 다시 해 봐')};
+  go.disabled=true;const voice=$('#gV .on').dataset.k,mode=$('#gM .on').dataset.k;
+  try{const body={mode,voice,style:my.style,bpm:my.bpm,dur:build(my).dur,pro:!!db.pro,id:devId(),lyrics:my.sections.map(c=>`[${/후렴/.test(c.name)?'Chorus':'Verse'}]\n${c.lyrics}`).join('\n\n')};
+    if(!body.lyrics.replace(/\[\w+\]|\s/g,''))return fail('가사를 먼저 써 줘');
+    if(mode==='cover'){say('🎹 곡 보내는 중…');const c=JSON.parse(JSON.stringify(my));c.inst='piano';body.src=monoB64(await renderSong(c),db.pro?180:30)}
+    say('🎤 줄 서는 중…');const r=await fetch(AI_URL+'/song',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),j=await r.json();if(!r.ok||!j.id)return fail(j.msg);
+    for(let i=0;i<120;i++){await new Promise(z=>setTimeout(z,4000));const q=await(await fetch(AI_URL+'/song/'+j.id)).json();
+      if(q.state==='fail')return fail(q.msg);if(q.state==='done')break;say(q.ahead?`🎤 앞에 ${q.ahead}곡 기다리는 중…`:'🎤 부르는 중…');if(i===119)return fail('너무 오래 걸려. 조금 있다 다시 해 봐')}
+    const a=await fetch(AI_URL+'/song/'+j.id+'/audio');if(!a.ok)return fail();const blob=await a.blob();if(AIS[my.id])URL.revokeObjectURL(AIS[my.id].url);
+    AIS[my.id]={blob,url:URL.createObjectURL(blob),preview:!!j.preview};const g=$('#gGo');if(g){g.disabled=false;g.textContent='다시 불러 줘'}
+    if($('#gOut')&&song===my)singOut();else toast('🎤 노래 다 됐어. AI 가수를 다시 눌러 봐')}catch(e){fail('노래 서버가 대답이 없어. 조금 있다 다시 해 봐')}}
 function lyricFor(theme,sec,i){const kind=/후렴/.test(sec.name)?'c':'v',a=bankOf(theme)[kind];let t=a[i%a.length].join('\n');
   if(t===sec.lyrics)t=a[(i+1)%a.length].join('\n');return t}
 
 // ================= 저장 =================
-const GUIDE=`<h3>📘 내 노래로 음원 내는 법</h3><p class="hint">2026년 12월에 각 회사 안내를 확인해 정리했어. 요금과 규정은 자주 바뀌니까 신청 전에 그 회사 안내를 꼭 다시 봐. 법률 자문은 아니야.</p><div class="card"><b>1. 노래를 내 것으로 만들기</b><br>· 가사는 직접 써. 앱이 써 주는 견본 가사는 누구나 똑같이 받아서 발매에 쓰면 안 돼.<br>· "작곡해 줘"로 뼈대를 만든 다음, 마음에 들 때까지 음표를 직접 고쳐. 많이 고칠수록 네 곡이야.<br>· 🎙 내 목소리로 녹음해. 부른 사람의 권리는 온전히 네 거야.</div><div class="card"><b>2. 어디에 올리나</b><br>· <b>바로 올릴 수 있는 곳</b>: 유튜브, 사운드클라우드, 밴드캠프(판매액의 15% 수수료).<br>· <b>스포티파이·멜론 같은 음원 사이트</b>: 직접은 못 올리고 유통사를 거쳐.<br><br><b>유통사 예</b><br>· 뮤직스프레이 — 가입비 99,000원(한 번), 수익의 85% 지급. 멜론·벅스·FLO 등. 국내 발매 승인이 2~4개월 넘게 걸릴 수 있고, ISRC(곡 번호)는 본인이 발급받아야 해.<br>· 사운드리퍼블리카 — 발매 수수료 무료, 정산 조건은 문의. 멜론·벅스·FLO·지니·VIBE 등.<br>· 튠코어 — 싱글 한 곡 연 24.99달러. 멜론·벅스·지니·VIBE로 전달.<br>· 디스트로키드 — 연 24.99달러에 무제한 발매.<br>· CD Baby — AI가 일부라도 만든 음악은 받지 않는다고 밝혀서, 이 앱으로 만든 곡은 피하는 게 안전해.</div><div class="card"><b>3. 준비물 (🚀 발매 꾸러미가 만들어 줘)</b><br>· 음원: WAV 44.1kHz 16비트<br>· 표지: 정사각형 3000×3000. 제목·가수 이름 말고 주소·로고·QR은 넣으면 안 돼.<br>· 가사, 작사·작곡·가수 이름</div><div class="card"><b>4. "AI로 만든 곡인가요?"라고 물으면</b><br>이 앱의 작곡은 남의 노래를 학습한 생성형 AI가 아니라, 정해진 규칙으로 음을 고르는 도구야. 그런데 유통사 규정은 생성형 AI를 기준으로 쓰여 있고, 이런 도구를 어떻게 볼지 정해 둔 곳은 아직 없어.<br><br>그래서 <b>사실대로</b> 적는 게 가장 안전해: "가사와 노래는 내가 했고, 멜로디와 반주는 자동 작곡 도구로 뼈대를 만든 뒤 내가 고쳤다." 디스트로키드는 "사람이 작곡하지 않은 멜로디·편곡"을 AI 표시 대상으로 봐. 숨겼다가 나중에 곡이 내려가는 것보다 처음부터 밝히는 게 나아.</div><div class="card"><b>5. 저작권</b><br>· 한국저작권위원회 안내서(2025년 6월): 사람이 창작한 부분만 등록·보호돼.<br>· 네가 쓴 가사와 네가 부른 노래는 보호돼. 기계가 고른 멜로디를 그대로 두면 그 부분은 보호가 약할 수 있어.<br>· 음악저작권협회는 AI를 쓴 곡의 등록 기준을 다시 정하는 중이야(2026년 12월).</div><div class="card"><b>6. 돈이 들어오는 길</b><br>① 스트리밍 정산 — 유통사를 통해<br>② 저작권료 — 음악저작권협회나 함께하는음악저작인협회에 가입 (가입비는 협회에 확인)<br>③ 실연자 보상 — 음악실연자연합회 가입<br>④ 유튜브 콘텐츠 ID — 유통사에 따라 포함</div><div class="card"><b>7. 미리 알아 둘 것</b><br>스트리밍 수익은 재생 수가 아주 많아야 눈에 보여. 한 곡으로 끝내지 말고 꾸준히 내고, 유튜브나 쇼츠로 노래를 알리는 게 같이 가야 해.</div>`;
+const GUIDE=`<h3>📘 내 노래로 음원 내는 법</h3><p class="hint">2026년 12월에 각 회사 안내를 확인해 정리했어. 요금과 규정은 자주 바뀌니까 신청 전에 그 회사 안내를 꼭 다시 봐. 법률 자문은 아니야.</p><div class="card"><b>1. 노래를 내 것으로 만들기</b><br>· 가사는 직접 써. 앱이 써 주는 견본 가사는 누구나 똑같이 받아서 발매에 쓰면 안 돼.<br>· "작곡해 줘"로 뼈대를 만든 다음, 마음에 들 때까지 음표를 직접 고쳐. 많이 고칠수록 네 곡이야.<br>· 🎙 내 목소리로 녹음해. 부른 사람의 권리는 온전히 네 거야.</div><div class="card"><b>2. 어디에 올리나</b><br>· <b>바로 올릴 수 있는 곳</b>: 유튜브, 사운드클라우드, 밴드캠프(판매액의 15% 수수료).<br>· <b>스포티파이·멜론 같은 음원 사이트</b>: 직접은 못 올리고 유통사를 거쳐.<br><br><b>유통사 예</b><br>· 뮤직스프레이 — 가입비 99,000원(한 번), 수익의 85% 지급. 멜론·벅스·FLO 등. 국내 발매 승인이 2~4개월 넘게 걸릴 수 있고, ISRC(곡 번호)는 본인이 발급받아야 해.<br>· 사운드리퍼블리카 — 발매 수수료 무료, 정산 조건은 문의. 멜론·벅스·FLO·지니·VIBE 등.<br>· 튠코어 — 싱글 한 곡 연 24.99달러. 멜론·벅스·지니·VIBE로 전달.<br>· 디스트로키드 — 연 24.99달러에 무제한 발매.<br>· CD Baby — AI가 일부라도 만든 음악은 받지 않는다고 밝혀서, 이 앱으로 만든 곡은 피하는 게 안전해.</div><div class="card"><b>3. 준비물 (🚀 발매 꾸러미가 만들어 줘)</b><br>· 음원: WAV 44.1kHz 16비트<br>· 표지: 정사각형 3000×3000. 제목·가수 이름 말고 주소·로고·QR은 넣으면 안 돼.<br>· 가사, 작사·작곡·가수 이름</div><div class="card"><b>4. "AI로 만든 곡인가요?"라고 물으면</b><br>이 앱의 작곡은 남의 노래를 학습한 생성형 AI가 아니라, 정해진 규칙으로 음을 고르는 도구야. 그런데 유통사 규정은 생성형 AI를 기준으로 쓰여 있고, 이런 도구를 어떻게 볼지 정해 둔 곳은 아직 없어.<br><br>그래서 <b>사실대로</b> 적는 게 가장 안전해: "가사와 노래는 내가 했고, 멜로디와 반주는 자동 작곡 도구로 뼈대를 만든 뒤 내가 고쳤다." 디스트로키드는 "사람이 작곡하지 않은 멜로디·편곡"을 AI 표시 대상으로 봐. 숨겼다가 나중에 곡이 내려가는 것보다 처음부터 밝히는 게 나아.<br><br><b>AI 가수가 부른 노래는 달라.</b> 이건 생성형 AI가 만든 소리라, 유통사가 물으면 "AI로 만든 곡"이라고 답해야 해. AI 곡을 안 받는 곳에는 낼 수 없어.</div><div class="card"><b>5. 저작권</b><br>· 한국저작권위원회 안내서(2025년 6월): 사람이 창작한 부분만 등록·보호돼.<br>· 네가 쓴 가사와 네가 부른 노래는 보호돼. 기계가 고른 멜로디를 그대로 두면 그 부분은 보호가 약할 수 있어.<br>· 음악저작권협회는 AI를 쓴 곡의 등록 기준을 다시 정하는 중이야(2026년 12월).</div><div class="card"><b>6. 돈이 들어오는 길</b><br>① 스트리밍 정산 — 유통사를 통해<br>② 저작권료 — 음악저작권협회나 함께하는음악저작인협회에 가입 (가입비는 협회에 확인)<br>③ 실연자 보상 — 음악실연자연합회 가입<br>④ 유튜브 콘텐츠 ID — 유통사에 따라 포함</div><div class="card"><b>7. 미리 알아 둘 것</b><br>스트리밍 수익은 재생 수가 아주 많아야 눈에 보여. 한 곡으로 끝내지 말고 꾸준히 내고, 유튜브나 쇼츠로 노래를 알리는 게 같이 가야 해.</div>`;
 const KEY='nado.v1';let db={songs:[]},song=null,cur=0,sel=-1,undo=[];
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.songs))db=s}catch(e){}
 function store(){if(song)song.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('저장 공간이 꽉 찼어')}}
@@ -568,6 +594,7 @@ function editor(){const sec=song.sections[cur];fit(sec);
    <div class="row"><div><label class="f">높이(조)</label><select id="key">${KEYS.map((k,i)=>`<option value="${i}"${i===song.key?' selected':''}>${k}</option>`).join('')}</select></div>
    <div><label class="f">느낌</label><select id="mode"><option value="maj"${song.mode==='maj'?' selected':''}>밝게 (장조)</option><option value="min"${song.mode==='min'?' selected':''}>슬프게 (단조)</option></select></div></div>
    <label class="f">켜고 끄기</label><div class="chips" id="sMix">${[['mel','멜로디 악기'],['vox','내 목소리'],['drum','드럼'],['bass','베이스'],['chord','코드']].map(([k,n])=>`<button class="chip${song.mix[k]!==false?' on':''}" data-k="${k}">${n}</button>`).join('')}</div></details>
+  <div class="row"><button class="pink" id="sing">🎤 AI 가수가 불러 주기</button></div>
   <div class="row"><button class="yel" id="kit">🚀 발매 꾸러미${db.pro?'':' ⭐'}</button><button id="guide">📘 음원 내는 법</button></div>
   <div class="row"><button class="mint" id="share">🔗 친구에게 보내기</button><button id="copy">📋 가사·코드</button></div>
   <div class="row"><button id="wav">💾 WAV로 저장</button><button id="mid">🎼 MIDI${db.pro?'':' ⭐'}</button></div>`;
@@ -590,7 +617,7 @@ function editor(){const sec=song.sections[cur];fit(sec);
   pick('#sStyle',k=>{song.style=k;song.bpm=STYLES[k].bpm});$('#instBtn').onclick=instSheet;$('#styleBtn').onclick=styleSheet;pick('#sMix',k=>song.mix[k]=song.mix[k]===false);
   $('#bpm').oninput=e=>{song.bpm=+e.target.value;$('#bpmV').textContent=song.bpm};$('#bpm').onchange=()=>store();$('#wild').onchange=e=>{song.wild=+e.target.value;store()};
   $('#key').onchange=e=>{song.key=+e.target.value;store();editor()};$('#mode').onchange=e=>{song.mode=e.target.value;store();editor()};
-  voxCard();$('#kit').onclick=kit;$('#guide').onclick=guide;
+  voxCard();$('#sing').onclick=singSheet;$('#kit').onclick=kit;$('#guide').onclick=guide;
   $('#wav').onclick=exportWav;$('#mid').onclick=exportMidi;$('#share').onclick=shareLink;$('#copy').onclick=copyText}
 let setOpen=false;
 function edit(fn){if(sel<0)return;snap();const sec=song.sections[cur],n=sec.notes[sel];fn(n);tidy(sec);sel=sec.notes.indexOf(n);store();grid()}
