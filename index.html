@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>너도 작곡가</title>
+<title>나도 작곡가</title>
 <meta name="description" content="가사만 쓰면 멜로디와 반주가 붙는 작사·작곡 앱">
 <meta name="theme-color" content="#0b0910">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -95,7 +95,7 @@ input[type=range]{width:100%;accent-color:var(--pink)}
 <div id="app"></div>
 <div id="splash"><div class="sp">
   <div class="rib">가사만 쓰면 노래가 뚝딱</div>
-  <div class="logo">너도 작곡가</div>
+  <div class="logo">나도 작곡가</div>
   <button class="yel" id="go">시작하기 ▶</button>
 </div></div>
 <div id="bar" hidden><div class="in"><div id="kara"></div><div class="row">
@@ -338,7 +338,7 @@ function kit(){if(!hasNotes())return;const sample=isSample(song),vox=!!VOX[song.
     const buf=await renderSong(song),sec=Math.round(buf.duration);saveFile(wav(buf),'.wav');await new Promise(r=>setTimeout(r,600));
     await document.fonts.load('400px Jua');saveFile(await coverPng(song,db.artist),'_표지.png');await new Promise(r=>setTimeout(r,600));
     const txt=[`제목: ${song.title||'제목 없는 노래'}`,`가수: ${db.artist}`,`작사: ${db.writer}`,`작곡: ${db.writer}`,`길이: ${Math.floor(sec/60)}분 ${sec%60}초`,`빠르기: ${song.bpm} BPM`,`조: ${KEYS[song.key]}${song.mode==='min'?' 단조':' 장조'}`,`분위기: ${STYLES[song.style].n}`,`목소리: ${vox?'있음 (직접 녹음)':'없음 (연주곡)'}`,'',
-      '[만든 방법 — 유통사가 물으면 이대로 답하세요]','· 가사: 직접 씀','· 멜로디·반주: "너도 작곡가" 앱의 자동 작곡(정해진 규칙으로 음을 고르는 방식)으로 뼈대를 만들고 직접 고침','· 목소리: '+(vox?'직접 부르고 녹음함':'없음'),'',
+      '[만든 방법 — 유통사가 물으면 이대로 답하세요]','· 가사: 직접 씀','· 멜로디·반주: "나도 작곡가" 앱의 자동 작곡(정해진 규칙으로 음을 고르는 방식)으로 뼈대를 만들고 직접 고침','· 목소리: '+(vox?'직접 부르고 녹음함':'없음'),'',
       '[가사]',...song.sections.map(s=>`\n(${s.name})\n${s.lyrics}`),'','[파일]','· 음원: WAV 44.1kHz 16비트 스테레오','· 표지: PNG 3000×3000'].join('\r\n');
     saveFile(new Blob(['\ufeff'+txt],{type:'text/plain'}),'_발매정보.txt');toast('세 파일을 저장했어. 내려받기 폴더를 봐')}}
 function guide(){sheet(GUIDE)}
@@ -545,7 +545,7 @@ const DEMOS=[['첫눈 오는 밤','발라드 · 피아노',demo1],['박수 칠�
 
 // ================= 첫 화면 =================
 function home(){stop();song=null;$('#bar').hidden=true;
-  app.innerHTML=`<h1>♪ 너도 작곡가</h1><p class="sub">가사만 쓰면 멜로디와 반주가 붙어. 마음에 안 들면 손으로 콕콕 고치면 돼.</p>
+  app.innerHTML=`<h1>♪ 나도 작곡가</h1><p class="sub">가사만 쓰면 멜로디와 반주가 붙어. 마음에 안 들면 손으로 콕콕 고치면 돼.</p>
   <button class="big yel" id="quick">🎁 한 방에 노래 만들기</button><div style="height:8px"></div><button class="big" id="blank">✏️ 빈 악보에서 시작</button>
   <p style="text-align:center;margin:12px 0 0">${db.pro?'<span class="hint">⭐ 프로 사용 중</span>':'<button class="chip" id="proInfo">⭐ 프로 알아보기</button>'}</p>
   <h2>내 노래</h2><div id="list"></div><h2>먼저 들어 보기 (고쳐 써도 돼)</h2><div id="demos"></div><button class="big mint" id="hGuide" style="margin-top:10px">📘 내 노래로 음원 내는 법</button><p class="hint" style="text-align:center;margin-top:20px"><a href="privacy.html" style="color:inherit">개인정보 처리방침</a></p>`;
